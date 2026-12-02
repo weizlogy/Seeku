@@ -20,6 +20,17 @@ $result = @()
 while (!$rs.EOF) {
   $path = $rs.Fields.Item("System.ItemUrl").Value
   $name = $rs.Fields.Item("System.ItemName").Value
+
+  # Windows Search はパスを持たない項目を "file:" として返します。
+  # スキームを除いた残りが空なら開けない結果なので除外します。
+  # （パスが空のままだと fs::metadata が os error 3 になり、
+  #   フロントエンドの keyed each のキーも重複します）
+  $pathWithoutScheme = $path -replace '^file:', ''
+  if ([string]::IsNullOrWhiteSpace($pathWithoutScheme)) {
+    $rs.MoveNext()
+    continue
+  }
+
   $result += [PSCustomObject]@{
     Path = $path
     Name = $name

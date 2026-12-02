@@ -36,6 +36,8 @@ export async function performSearch(keyword: string, initialCount: number): Prom
  */
 export async function getIconType(filePath: string): Promise<'file' | 'folder' | null> {
   const cleanedPath = filePath.replace(/^file:/, '');
+  // "file:" だけの項目など、実パスがない場合は Rust に問い合わせず null を返します。
+  if (!cleanedPath) return null;
   return await invoke<string | null>('get_icon_for_path', { filePath: cleanedPath }) as 'file' | 'folder' | null;
 }
 

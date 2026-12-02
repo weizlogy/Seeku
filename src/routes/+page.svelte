@@ -1076,7 +1076,7 @@ const handleScroll = createScrollHandler({
       on:scroll={handleScroll}
     >
       <div class={styles['results-list-content']} style="height: {totalResultsCountFromRust * itemHeight}px; position: relative;">
-        {#each visibleItems as item, localIndex (item.path) }
+        {#each visibleItems as item, localIndex (visibleStartIndex + localIndex) }
           {@const globalIndex = visibleStartIndex + localIndex}
           <div
             aria-label={item.name}
