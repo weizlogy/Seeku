@@ -1,26 +1,26 @@
 use std::process::Command;
 use tauri::{AppHandle, Manager, Wry};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex}; // AppStateで使うから追加！
-#[cfg(target_os = "windows")] // Windowsの時だけ使うおまじない！
+use std::sync::{Arc, Mutex}; // AppState で使用します。
+#[cfg(target_os = "windows")] // Windows の場合のみ使用します。
 use std::os::windows::process::CommandExt;
 
-// Svelte側と型名を合わせるために SearchItem -> SearchResult に変更！
-// Clone と Deserialize も追加しておくと後々便利かも！
+// Svelte 側と型名を揃えた検索結果の型です。
+// Clone と Deserialize を実装しています。
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct SearchResult {
   name: String,
-  path: String, // アイコン情報はここから削除！
+  path: String, // 検索結果のパスです。
 }
 
-// アプリケーション全体で共有する状態だよ！
-#[derive(Default)] // .default() で初期化できるようにするおまじない！
+// アプリケーション全体で共有する状態です。
+#[derive(Default)] // .default() で初期化できるようにします。
 pub struct AppState {
-  search_results: Vec<SearchResult>, // ここに全検索結果を保存！
-  total_results_count: usize,      // 全体の件数も覚えとく！
+  search_results: Vec<SearchResult>, // すべての検索結果を保存します。
+  total_results_count: usize,      // 検索結果の総件数を保存します。
 }
 
-#[derive(serde::Serialize, Clone)] // Svelteに返すデータの形
+#[derive(serde::Serialize, Clone)] // Svelte に返すデータの形式です。
 pub struct SearchResultSlice {
   items: Vec<SearchResult>,
   total_count: usize,
@@ -30,7 +30,7 @@ fn get_script_path(app_handle: &AppHandle<Wry>) -> Result<PathBuf, String> {
   let resource_dir = app_handle
     .path()
     .resource_dir()
-    .expect("リソースディレクトリが見つからなかったにゃん… (´・ω・｀)");
+    .expect("リソースディレクトリが見つかりませんでした。");
 
   let script_path = resource_dir.join("powershell").join("search.ps1");
 
@@ -38,55 +38,53 @@ fn get_script_path(app_handle: &AppHandle<Wry>) -> Result<PathBuf, String> {
     Ok(script_path)
   } else {
     Err(format!(
-      "PowerShellスクリプトがリソースに見つからなかったみたい… Path: {:?}",
+      "リソースに PowerShell スクリプトが見つかりませんでした。Path: {:?}",
       script_path
     ))
   }
 }
 
-// この関数は perform_search から呼ばれる内部関数になるので、pubじゃなくてもOK！
-// 返り値の型も SearchResult に変更するよ！
+// perform_search から呼ばれる内部関数です。
+// 返り値は SearchResult のリストです。
 fn search_with_powershell_internal(app_handle: &AppHandle<Wry>, query: &str) -> Result<Vec<SearchResult>, String> {
     let ps_script = get_script_path(app_handle)?;
     let ps_script_str = ps_script.to_str().ok_or_else(|| {
-        format!("PowerShellスクリプトのパスが変だよ！ Path: {:?}", ps_script)
+        format!("PowerShell スクリプトのパスが無効です。Path: {:?}", ps_script)
     })?;
 
     let mut command = Command::new("powershell");
     command.args(&["-ExecutionPolicy", "Bypass", "-File", ps_script_str, "-query", query]);
 
-    // --- ここからが追加だよ！ ---
-    // Windowsだったら、コマンド実行時に新しいウィンドウを開かないようにするおまじない！
+    // Windows ではコマンド実行時に新しいコンソールウィンドウを開かないようにします。
     #[cfg(target_os = "windows")]
     command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-    // --- ここまでが追加だよ！ ---
 
     let output = command.output()
-      .map_err(|e| format!("PowerShellの実行に失敗しちゃった… (´；ω；｀): {}", e))?;
+      .map_err(|e| format!("PowerShell の実行に失敗しました: {}", e))?;
 
     if !output.status.success() {
       let stderr = String::from_utf8_lossy(&output.stderr);
       return Err(format!(
-        "PowerShellスクリプトがエラーを返したみたい… Status: {}, Stderr: {}",
+        "PowerShell スクリプトがエラーを返しました。Status: {}, Stderr: {}",
         output.status,
         stderr
       ));
     }
 
-    // PowerShellくんのお話がUTF-8じゃなくても、優しく受け止めてあげるよ！ (<em>´ω｀</em>)
+    // PowerShell の出力が UTF-8 でなくても読み取れるようにします。
     let json_string = String::from_utf8_lossy(&output.stdout).into_owned();
 
     if json_string.trim().is_empty() {
-        // PowerShellから何も返ってこなかったら、空っぽのリストを返すね！
+        // PowerShell から出力がない場合は空のリストを返します。
         return Ok(Vec::new());
     }
 
-    // まず配列としてパースを試みる。ダメなら単一オブジェクトとしてラップ！
+    // まず配列として解析し、失敗した場合は単一のオブジェクトとして扱います。
     let parsed_values: Vec<serde_json::Value> = match serde_json::from_str(&json_string) {
         Ok(v) => v,
         Err(_) => {
             let single: serde_json::Value = serde_json::from_str(&json_string)
-                .map_err(|e| format!("JSONのパースに失敗しちゃった… (´・ω・｀): {}, JSON: {}", e, json_string))?;
+                .map_err(|e| format!("JSON の解析に失敗しました: {}, JSON: {}", e, json_string))?;
             vec![single]
         }
     };
@@ -100,10 +98,10 @@ fn search_with_powershell_internal(app_handle: &AppHandle<Wry>, query: &str) -> 
     Ok(results)
 }
 
-// Tauriコマンド: 検索を実行して、最初のN件と総件数を返すよ！
+// Tauri コマンド: 検索を実行し、最初の N 件と総件数を返します。
 #[tauri::command]
 pub async fn perform_search(
-    app_handle: AppHandle<Wry>, // AppHandle を受け取るように変更！
+    app_handle: AppHandle<Wry>, // AppHandle を受け取ります。
     keyword: String,
     initial_count: usize,
     state: tauri::State<'_, Arc<Mutex<AppState>>>,
@@ -118,7 +116,7 @@ pub async fn perform_search(
         });
     }
 
-    // search_with_powershell_internal を呼び出すよ！
+    // search_with_powershell_internal を呼び出します。
     let all_found_results = search_with_powershell_internal(&app_handle, &keyword)?;
 
     let total_count = all_found_results.len();
@@ -134,7 +132,7 @@ pub async fn perform_search(
     })
 }
 
-// Tauriコマンド: 指定された範囲の検索結果を返すよ！
+// Tauri コマンド: 指定された範囲の検索結果を返します。
 #[tauri::command]
 pub async fn get_search_results_slice(
     start_index: usize,
@@ -147,9 +145,7 @@ pub async fn get_search_results_slice(
     Ok(SearchResultSlice { items: items_slice, total_count: app_state.total_results_count })
 }
 
-// --- ここからが新しい Tauri コマンドだよ！ ---
-
-// 指定されたパスがファイルかフォルダかを示す文字列を返すよ！
+// 指定されたパスがファイルかフォルダかを示す文字列を返します。
 // 例: "file", "folder"
 #[tauri::command]
 pub async fn get_icon_for_path(file_path: String) -> Result<Option<String>, String> {
@@ -164,16 +160,15 @@ pub async fn get_icon_for_path(file_path: String) -> Result<Option<String>, Stri
       } else if metadata.is_file() {
         Ok(Some("file".to_string()))
       } else {
-        // シンボリックリンクとか、他の種類の場合はとりあえずNoneにしとく？
-        // log::info!("Path is neither a file nor a directory: {}", file_path);
-        Ok(None) // または Ok(Some("unknown".to_string())) とかでも良いかも！
+        // シンボリックリンクなどその他の種類の場合は None を返します。
+        // log::info!("パスはファイルでもディレクトリでもありません: {}", file_path);
+        Ok(None) // 必要に応じて他の値を返すこともできます。
       }
     }
     Err(e) => {
-      // パスが存在しないとか、アクセス権がないとかの場合だね
-      log::warn!("Failed to get metadata for path {}: {}", file_path, e);
-      Err(format!("Failed to get metadata for path {}: {}", file_path, e))
+      // パスが存在しない場合やアクセス権がない場合などです。
+      log::warn!("パスのメタデータを取得できませんでした: {}: {}", file_path, e);
+      Err(format!("パスのメタデータを取得できませんでした: {}: {}", file_path, e))
     }
   }
 }
-// --- ここまでが新しい Tauri コマンドだよ！ ---

@@ -2,11 +2,11 @@ mod searcher;
 
 use anyhow::anyhow;
 use tauri::{menu::{Menu, MenuItem}, App, AppHandle, Emitter, Manager, Result, Wry}; use tauri_plugin_global_shortcut::{ShortcutState};
-// GlobalShortcutManager を追加したよ！
+// グローバルショートカットの状態を表す型を読み込みます。
 use tauri_plugin_log::{Target, TargetKind};
-use std::sync::{Arc, Mutex}; // AppStateをmanageするために追加！
+use std::sync::{Arc, Mutex}; // AppState を Tauri に管理させるために使用します。
 use std::fs;
-#[cfg(target_os = "windows")] // Windowsの時だけ使うおまじない！
+#[cfg(target_os = "windows")] // Windows の場合のみ使用します。
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 
@@ -16,7 +16,7 @@ const SETTINGS_FILE_NAME: &str = "seeku-settings.json";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  // searcherモジュールからAppStateをuseするよ！
+  // searcher モジュールから AppState を読み込みます。
   use searcher::AppState;
   let app_state = Arc::new(Mutex::new(AppState::default()));
   tauri::Builder::default()
@@ -32,11 +32,11 @@ pub fn run() {
       create_menu(app)?;
       Ok(())
     })
-    .manage(app_state) // ← AppStateをTauriくんに管理してもらう！
+    .manage(app_state) // AppState を Tauri に管理させます。
     .invoke_handler(tauri::generate_handler![
       load_window_settings,
       save_window_settings,
-      // search_files, // ← 古いコマンドはお役御免！
+      // search_files, // 以前使用していたコマンドです。
       open_path,
       open_path_as_admin,
       searcher::perform_search,
@@ -47,10 +47,10 @@ pub fn run() {
       load_run_history_cmd,
       save_run_history_cmd
     ])
-    // メニューで何かイベントがあったら…
+    // メニューのイベントを処理します。
     .on_menu_event(|app, event| {
-      // どのメニューが押されたのかな～？
-      // "main" ウィンドウがなかったら、ちょっと困っちゃうから先に言っておくね！
+      // 押されたメニューを判定します。
+      // "main" ウィンドウを先に取得します。
       let window = app.get_webview_window("main").unwrap();
       match event.id().as_ref() {
         "quit" => {
@@ -61,7 +61,7 @@ pub fn run() {
           let _ = window.unminimize();
           let _ = window.set_focus();
         }
-        _ => {} // 他のは今は何もしなーい
+        _ => {} // その他のメニューでは何もしません。
       }
     })
     .plugin(tauri_plugin_fs::init())
@@ -76,7 +76,7 @@ pub fn run() {
           .build()
     )
     .run(tauri::generate_context!())
-    .expect("error while running tauri application");
+    .expect("Tauri アプリケーションの実行に失敗しました。");
 }
 
 fn create_menu(app: &mut App) -> Result<()> {
@@ -86,7 +86,7 @@ fn create_menu(app: &mut App) -> Result<()> {
   let menu = Menu::with_items(app, &[&open_i, &quit_i])?;
 
   app.tray_by_id("seeku").unwrap().set_menu(Some(menu))?;
-  Ok(()) // ちゃんと成功したよーって教えてあげる！
+  Ok(()) // 正常に終了したことを返します。
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Default, Clone)]
@@ -106,7 +106,7 @@ fn get_settings_path(app_handle: &AppHandle<Wry>) -> Result<PathBuf> {
   Ok(path)
 }
 
-// この関数は内部で使うようにして、tauri::commandからは直接呼ばないようにするね！
+// この関数は内部用です。tauri::command からは直接呼び出しません。
 fn load_window_settings_internal(app_handle: &AppHandle<Wry>) -> Result<WindowSettings> {
   let path = get_settings_path(&app_handle)?;
   if path.exists() {
@@ -114,7 +114,7 @@ fn load_window_settings_internal(app_handle: &AppHandle<Wry>) -> Result<WindowSe
     let settings: WindowSettings = serde_json::from_str(&content)?;
     Ok(settings)
   } else {
-    Ok(WindowSettings::default()) // 設定ファイルがなかったらデフォルト値を返すよ！
+    Ok(WindowSettings::default()) // 設定ファイルがない場合はデフォルト値を返します。
   }
 }
 
@@ -137,11 +137,9 @@ fn open_path(path: String) -> Result<()> {
   let mut command = Command::new("cmd");
   command.args(&["/C", "start", "", &path]);
 
-  // --- ここからが追加だよ！ ---
-  // Windowsだったら、コマンド実行時に新しいウィンドウを開かないようにするおまじない！
+  // Windows ではコマンド実行時に新しいコンソールウィンドウを開かないようにします。
   #[cfg(target_os = "windows")]
   command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-  // --- ここまでが追加だよ！ ---
   command.spawn()
     .map_err(|e| tauri::Error::Anyhow(anyhow!(e.to_string())))?;
   Ok(())
@@ -153,23 +151,20 @@ fn open_path_as_admin(path: String) -> Result<()> {
   let mut command = Command::new("powershell");
   command.args(&[
       "-Command",
-      &format!("Start-Process -FilePath \"{}\" -Verb RunAs", path.replace("\"", "\\\"")) // パス中のダブルクォートをエスケープするよ！
+      &format!("Start-Process -FilePath \"{}\" -Verb RunAs", path.replace("\"", "\\\"")) // パス中のダブルクォートをエスケープします。
     ]);
 
-  // --- ここからが追加だよ！ (管理者権限実行の時も念のため！) ---
+  // Windows では管理者権限での実行時も新しいコンソールウィンドウを開かないようにします。
   #[cfg(target_os = "windows")]
   command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-  // --- ここまでが追加だよ！ ---
 
-  let _ = command.output() // .spawn() じゃなくて .output() を使ってるから、元々ウィンドウは出にくいけど、念のため！
-    .map_err(|e| format!("PowerShellの実行に失敗しちゃった… (´；ω；｀): {}", e));
+  let _ = command.output() // .spawn() ではなく .output() を使用しています。
+    .map_err(|e| format!("PowerShell の実行に失敗しました: {}", e));
   Ok(())
 }
 
-// --- History Commands ---
-// これらのコマンドは history_manager の関数を呼び出すラッパーになります。
-
-// Changed return type to tauri::Result and map String error to tauri::Error
+// 履歴関連のコマンドです。
+// これらのコマンドは history_manager の関数を呼び出すラッパーです。
 #[tauri::command]
 fn load_search_history_cmd(app_handle: AppHandle<Wry>) -> tauri::Result<Vec<String>> {
     history_manager::load_search_history(&app_handle).map_err(|e| tauri::Error::Anyhow(anyhow!(e)))

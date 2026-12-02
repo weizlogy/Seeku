@@ -1,38 +1,38 @@
 /**
- * コマンド処理を担当するモジュールだよ！
+ * コマンド処理を担当するモジュールです。
  */
-import { $_ } from '$lib/i18n'; // ← 翻訳関数をインポート！
-import { get } from 'svelte/store'; // ← get関数をインポート！
+import { $_ } from '$lib/i18n'; // 翻訳関数をインポートします。
+import { get } from 'svelte/store'; // get関数をインポートします。
 
-// コマンドごとの処理を関数に切り出すよ！
-// こうすることで、handleCommand関数がスッキリするし、
-// 各コマンドの処理内容も分かりやすくなるんだ (o^-')b
+// コマンドごとの処理を関数に切り出します。
+// これにより、handleCommand関数を簡潔に保ち、
+// 各コマンドの処理内容を分かりやすくします。
 
 /**
- * ヘルプコマンドを処理するよ！
+ * ヘルプコマンドを処理します。
  * @param setMessage 画面にメッセージを表示するための関数
  */
 function handleHelpCommand(setMessage: (msg: string) => void): void {
-  const t = get($_); // 翻訳関数を取得
+  const t = get($_); // 翻訳関数を取得します。
 
-  // ヘルプに表示するコマンドとその説明文のキーを定義するよ！
-  // ここでフォーマットを管理するイメージ！
+  // ヘルプに表示するコマンドと説明文のキーを定義します。
+  // 表示形式もここで管理します。
   const helpCommands: Array<{ name: string; descriptionKey: string; alias?: string }> = [
     { name: 'help', descriptionKey: 'commands.help.description.help' },
     { name: 'opacity', descriptionKey: 'commands.help.description.opacity' },
-    { name: 'bgcolor', descriptionKey: 'commands.help.description.bgcolor', alias: 'backgroundcolor' }, // エイリアスも考慮
+    { name: 'bgcolor', descriptionKey: 'commands.help.description.bgcolor', alias: 'backgroundcolor' }, // エイリアスも考慮します。
     { name: 'history', descriptionKey: 'commands.help.description.history' },
-    { name: 'lang', descriptionKey: 'commands.help.description.lang' }, // ← 言語コマンドのヘルプ！
-    { name: 'rh', descriptionKey: 'commands.help.description.runhistory', alias: 'runhistory' }, // ← 実行履歴コマンドのヘルプ！
-    // 新しいコマンドを追加したらここにも追加するよ！
+    { name: 'lang', descriptionKey: 'commands.help.description.lang' }, // 言語コマンドのヘルプです。
+    { name: 'rh', descriptionKey: 'commands.help.description.runhistory', alias: 'runhistory' }, // 実行履歴コマンドのヘルプです。
+    // コマンドを追加する場合は、ここにも追加します。
   ];
 
-  // ヘルプメッセージの共通部分（基本的な使い方とか）を取得
+  // ヘルプメッセージの共通部分（基本的な使い方など）を取得します。
   let helpMessage = t('commands.help.intro') + '\n';
   helpMessage += t('commands.help.commandListHeader') + '\n';
   helpMessage += '--------------------------------------\n';
 
-  // 各コマンドの説明をリストに追加
+  // 各コマンドの説明をリストに追加します。
   helpCommands.forEach(cmd => {
     helpMessage += `・/${cmd.name}: ${t(cmd.descriptionKey)}\n`;
   });
@@ -41,7 +41,7 @@ function handleHelpCommand(setMessage: (msg: string) => void): void {
 }
 
 /**
- * 透明度コマンドを処理するよ！
+ * 透明度コマンドを処理します。
  * @param commandParts コマンドの引数部分の配列
  * @param setMessage 画面にメッセージを表示するための関数
  * @param options コマンド実行に必要なオプション
@@ -52,7 +52,7 @@ async function handleOpacityCommand(
   options?: {
     setOpacity?: (opacityValue: number) => Promise<void>;
     currentOpacity?: number;
-    // 背景色変更用のオプションもここに追加するイメージだよ！
+    // 背景色変更用のオプションを追加する場合は、ここに記述します。
     // setBackgroundColor?: (color: string) => void;
   }
 ): Promise<void> {
@@ -64,22 +64,22 @@ async function handleOpacityCommand(
 
   const valueArg = commandParts[1];
   if (!valueArg) {
-    setMessage(`現在のウィンドウの透明度は ${currentOpacity}% だよ！ (｀・ω・´)ゞ`);
+    setMessage(`現在のウィンドウの透明度は ${currentOpacity}% です。`);
   } else {
-    const value = parseInt(valueArg, 10); // 数値に変換
+    const value = parseInt(valueArg, 10); // 数値に変換します。
     if (isNaN(value) || value < 0 || value > 100) {
       setMessage(get($_)('commands.opacity.invalidValueExample', { values: { example: '/opacity 80' } }));
     } else {
-      // 透明度を設定
+      // 透明度を設定します。
       await setOpacity(value);
       setMessage(get($_)('commands.opacity.set', { values: { opacity: value } }));
     }
   }
 }
 
-// 背景色コマンド用の処理関数！
+// 背景色コマンド用の処理関数です。
 /**
- * 背景色コマンドを処理するよ！
+ * 背景色コマンドを処理します。
  * @param commandParts コマンドの引数部分の配列
  * @param setMessage 画面にメッセージを表示するための関数
  * @param options コマンド実行に必要なオプション
@@ -98,7 +98,7 @@ function handleBackgroundColorCommand(
     return;
   }
 
-  const colorArg = commandParts.slice(1).join(' '); // 色名にスペースが含まれる場合もOK！
+  const colorArg = commandParts.slice(1).join(' '); // 色名にスペースが含まれる場合にも対応します。
 
   if (!colorArg) {
     if (currentBackgroundColor) {
@@ -113,9 +113,9 @@ function handleBackgroundColorCommand(
   }
 }
 
-// ★★★ 検索履歴コマンド用の処理関数！ ★★★
+// 検索履歴コマンド用の処理関数です。
 /**
- * 検索履歴コマンドを処理するよ！
+ * 検索履歴コマンドを処理します。
  * @param commandParts コマンドの引数部分の配列
  * @param setMessage 画面にメッセージを表示するための関数
  * @param options コマンド実行に必要なオプション
@@ -127,7 +127,7 @@ async function handleHistoryCommand(
     searchHistory?: string[];
     setSearchHistory?: (newHistory: string[]) => void;
     saveSearchHistory?: () => Promise<void>;
-    // maxHistoryCount はここでは直接使わないけど、将来的に設定コマンドを作るなら渡すかも！
+    // maxHistoryCount はここでは直接使用しません。将来的に設定コマンドを追加する場合は渡します。
   }
 ): Promise<void> {
   const { searchHistory, setSearchHistory, saveSearchHistory } = options || {};
@@ -139,18 +139,18 @@ async function handleHistoryCommand(
 
   if (commandParts[1]?.toLowerCase() === 'clear') {
     setSearchHistory([]);
-    await saveSearchHistory().catch(e => console.error('履歴のクリア保存に失敗…', e));
+    await saveSearchHistory().catch(e => console.error('検索履歴の消去結果の保存に失敗しました。', e));
     setMessage(get($_)('commands.history.cleared'));
   } else if (searchHistory.length === 0) {
     setMessage(get($_)('commands.history.empty'));
   } else {
-    const historyText = "検索履歴だよ！ (Ctrl+↑/↓で入力欄にも出せるよ！)\n--------------------\n" + searchHistory.join('\n');
+    const historyText = "検索履歴です。(Ctrl+↑/↓ で入力欄に表示できます。)\n--------------------\n" + searchHistory.join('\n');
     setMessage(historyText);
   }
 }
 
 /**
- * 言語設定コマンドを処理するよ！
+ * 言語設定コマンドを処理します。
  * @param commandParts コマンドの引数部分の配列
  * @param setMessage 画面にメッセージを表示するための関数
  * @param options コマンド実行に必要なオプション
@@ -160,11 +160,11 @@ function handleLangCommand(
   setMessage: (msg: string) => void,
   options?: {
     setLocale?: (newLocale: string) => void;
-    currentLocale?: string | null | undefined; // i18nストアの型に合わせる
+    currentLocale?: string | null | undefined; // i18nストアの型に合わせます。
     availableLocales?: string[];
   }
 ): void {
-  const t = get($_); // 翻訳関数を取得
+  const t = get($_); // 翻訳関数を取得します。
   const { setLocale, currentLocale, availableLocales } = options || {};
 
   if (!setLocale || !availableLocales) {
@@ -175,7 +175,7 @@ function handleLangCommand(
   const langArg = commandParts[1]?.toLowerCase();
 
   if (!langArg) {
-    const currentLangDisplay = currentLocale || t('commands.lang.currentUnknown'); // nullやundefinedの場合の表示
+    const currentLangDisplay = currentLocale || t('commands.lang.currentUnknown'); // nullやundefinedの場合の表示です。
     const availableLangsText = availableLocales.join(', ');
     const msg1 = t('commands.lang.currentAndAvailable', { values: { current: currentLangDisplay, available: availableLangsText } } as any);
     const msg2 = t('commands.lang.usageExample', { values: { example: '/lang en' } } as any);
@@ -194,9 +194,9 @@ function handleLangCommand(
   }
 }
 
-// ★★★ 実行履歴コマンド用の処理関数！ ★★★
+// 実行履歴コマンド用の処理関数です。
 /**
- * 実行履歴コマンドを処理するよ！
+ * 実行履歴コマンドを処理します。
  * @param commandParts コマンドの引数部分の配列
  * @param setMessage 画面にメッセージを表示するための関数
  * @param options コマンド実行に必要なオプション
@@ -271,8 +271,8 @@ async function handleRunHistoryCommand(
   }
 }
 
-// コマンド名と処理関数をマッピングするオブジェクトだよ！
-// これがディスパッチテーブルってやつだね！
+// コマンド名と処理関数を対応付けるオブジェクトです。
+// ディスパッチテーブルに相当します。
 const commandMap: {
   [key: string]: (
     commandParts: string[],
@@ -282,14 +282,14 @@ const commandMap: {
       currentOpacity?: number;
       setBackgroundColor?: (color: string) => void;
       currentBackgroundColor?: string;
-      // ↓ 履歴関連のオプションも追加！
+      // 履歴関連のオプションです。
       searchHistory?: string[];
       setSearchHistory?: (newHistory: string[]) => void;
       saveSearchHistory?: () => Promise<void>;
-      setLocale?: (newLocale: string) => void; // ← 言語設定用
-      currentLocale?: string | null | undefined; // ← 現在の言語取得用
-      availableLocales?: string[]; // ← 利用可能な言語リスト用
-      // ↓ 実行履歴関連のオプションも追加！
+      setLocale?: (newLocale: string) => void; // 言語設定用です。
+      currentLocale?: string | null | undefined; // 現在の言語の取得用です。
+      availableLocales?: string[]; // 利用可能な言語のリスト用です。
+      // 実行履歴関連のオプションです。
       runHistory?: string[];
       setRunHistory?: (newHistory: string[]) => void;
       saveRunHistory?: () => Promise<void>;
@@ -297,25 +297,25 @@ const commandMap: {
       setMaxRunHistoryCount?: (newCount: number) => Promise<void>;
       executePath?: (path: string, runAsAdmin?: boolean) => Promise<void>;
     }
-  ) => Promise<void> | void; // 非同期処理を含むコマンドがあるので Promise<void> | void
+  ) => Promise<void> | void; // 非同期処理を含むコマンドがあるため、Promise<void> | void を返します。
 } = {
   help: (parts, setMessage) => handleHelpCommand(setMessage),
   opacity: handleOpacityCommand,
   bgcolor: handleBackgroundColorCommand,
-  backgroundcolor: handleBackgroundColorCommand, // エイリアスも！
-  history: handleHistoryCommand, // ★★★ 履歴コマンドを追加！ ★★★
-  lang: handleLangCommand, // ← 言語コマンドを追加！
-  rh: handleRunHistoryCommand, // ★★★ 実行履歴コマンドを追加！ ★★★
-  runhistory: handleRunHistoryCommand, // エイリアスも！
-  // 新しいコマンドはここにどんどん追加していけるよ！
+  backgroundcolor: handleBackgroundColorCommand, // エイリアスです。
+  history: handleHistoryCommand, // 検索履歴コマンドです。
+  lang: handleLangCommand, // 言語コマンドです。
+  rh: handleRunHistoryCommand, // 実行履歴コマンドです。
+  runhistory: handleRunHistoryCommand, // エイリアスです。
+  // コマンドを追加する場合は、ここに登録します。
   // 例: 'anotherCommand': handleAnotherCommand,
 };
 
 /**
- * スラッシュから始まるコマンドを処理するよ！
+ * スラッシュから始まるコマンドを処理します。
  * @param command コマンド文字列 (例: "/help")
  * @param setMessage 画面にメッセージを表示するための関数
- * @param options コマンド実行に必要な関数や現在の設定値とかをまとめたオブジェクトだよ！
+ * @param options コマンド実行に必要な関数や現在の設定値をまとめたオブジェクトです。
  *   - `setOpacity?`: ウィンドウの透明度を設定する関数 (0-100)
  *   - `currentOpacity?`: 現在の透明度 (0-100)
  *   - `setBackgroundColor?`: 背景色を設定する関数 (CSSで有効な色文字列)
@@ -336,20 +336,20 @@ const commandMap: {
 export async function handleCommand(
   command: string,
   setMessage: (msg: string) => void,
-  // 引数をoptionsオブジェクトにまとめたよ！
+  // 引数を options オブジェクトにまとめています。
   options?: {
     setOpacity?: (opacityValue: number) => Promise<void>;
     currentOpacity?: number;
     setBackgroundColor?: (color: string) => void;
     currentBackgroundColor?: string;
-    // ↓ 履歴関連のオプションも追加！
+    // 履歴関連のオプションです。
     searchHistory?: string[];
     setSearchHistory?: (newHistory: string[]) => void;
     saveSearchHistory?: () => Promise<void>;
-    setLocale?: (newLocale: string) => void; // ← 追加！
-    currentLocale?: string | null | undefined; // ← 追加！
-    availableLocales?: string[]; // ← 追加！
-    // ↓ 実行履歴関連のオプションも追加！
+    setLocale?: (newLocale: string) => void;
+    currentLocale?: string | null | undefined;
+    availableLocales?: string[];
+    // 実行履歴関連のオプションです。
     runHistory?: string[];
     setRunHistory?: (newHistory: string[]) => void;
     saveRunHistory?: () => Promise<void>;
@@ -359,17 +359,17 @@ export async function handleCommand(
   }
 ): Promise<void> {
   const commandParts = command.substring(1).split(' ');
-  const actualCommand = commandParts[0].toLowerCase(); // コマンド名を小文字に統一
+  const actualCommand = commandParts[0].toLowerCase(); // コマンド名を小文字に統一します。
 
-  // commandMapから対応する処理関数を探すよ！
+  // commandMap から対応する処理関数を探します。
   const commandFunction = commandMap[actualCommand];
 
   if (commandFunction) {
-    // 見つかったら、その関数を実行！
-    // opacityコマンドが非同期処理なので、awaitで待つようにするよ
+    // 見つかった場合は、その関数を実行します。
+    // opacity コマンドは非同期処理のため、await で待機します。
     await commandFunction(commandParts, setMessage, options);
   } else {
-    // 見つからなかったら、知らないコマンドだって伝えるよ
+    // 見つからない場合は、未知のコマンドであることを通知します。
     setMessage(get($_)('commands.unknown', { values: { command: actualCommand } }));
   }
 }

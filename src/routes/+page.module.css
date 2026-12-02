@@ -7,10 +7,10 @@
   --text-color: #333333;
 }
 :global(html), :global(body) {
-  overflow: hidden; /* ウィンドウ全体のスクロールバーはバイバイ！ (´；ω；｀)ﾉｼ */
-  min-height: 100%; /* 最低でも親要素の高さ（htmlならビューポート）を確保するよ！ */
-  height: auto;     /* 中身が多ければ、それに合わせて自分も伸びるように！ */
-  background: transparent !important; /* htmlの背景も透明にな～れ！ (人∀・)ﾀﾉﾑ */
+  overflow: hidden; /* ウィンドウ全体のスクロールバーは非表示にします。 */
+  min-height: 100%; /* 親要素（html の場合はビューポート）以上の高さを確保します。 */
+  height: auto;     /* 内容に応じて高さを拡張します。 */
+  background: transparent !important; /* html の背景も透明にします。 */
   margin: 0;
   padding: 0;
   font-family: 'M PLUS 1 Code', monospace;
@@ -22,87 +22,87 @@ main {
   padding: 0.5em 0.25em;
   display: flex;
   flex-direction: column;
-  min-height: 100vh; /* 最低でも画面の高さいっぱいに広がるようにするよ！ */
-  height: auto;       /* 中身が多ければ、それに合わせてmain自体も伸びるように！ */
-  /* overflow-y: auto; は削除！これでmainのスクロールバーは出なくなるはず！ */
-  position: relative; /* ::before 擬似要素を配置するために必要だよ！ */
-  /* background-color: transparent !important; */ /* インラインスタイルで背景色と透明度を設定するよ！ */
-  box-sizing: border-box; /* パディングとかボーダーも高さに含めるよ！ */
+  min-height: 100vh; /* 画面の高さいっぱいに展開します。 */
+  height: auto;       /* 内容に応じて main も拡張します。 */
+  /* overflow-y: auto; は指定していません。これにより main のスクロールバーは表示されません。 */
+  position: relative; /* ::before 擬似要素の配置基準にします。 */
+  /* background-color: transparent !important; */ /* 背景色と透明度はインラインスタイルで設定します。 */
+  box-sizing: border-box; /* パディングとボーダーを高さに含めます。 */
 }
 .search-container {
   display: inline-block;
   margin-top: 0.25em;
   vertical-align: middle;
   text-align: left;
-  background-color: transparent; /* 検索コンテナも透明に！ */
+  background-color: transparent; /* 検索コンテナも透明にします。 */
 }
 
 input {
   flex-grow: 1;
   padding: 0.3em 0.5em;
-  line-height: normal; /* これで上下のバランスが良くなるかも！ */
-  font-size: 1em; /* フォントサイズもちゃんと指定しとこ！ */
-  border: none; /* 枠線、バイバイ！ (´；ω；｀)ﾉｼ */
-  outline: none; /* フォーカスしたときの枠線も消しちゃえ！ */
-  background-color: transparent; /* 入力欄も透明にな～れ！ */
-  width: -webkit-fill-available; /* 幅の最大化 */
-  min-width: 0; /* これがないと fill-available が効かないことがあるらしい？ */
+  line-height: normal; /* 上下のバランスを調整します。 */
+  font-size: 1em; /* フォントサイズを明示的に指定します。 */
+  border: none; /* 枠線は表示しません。 */
+  outline: none; /* フォーカス時の枠線も表示しません。 */
+  background-color: transparent; /* 入力欄も透明にします。 */
+  width: -webkit-fill-available; /* 幅を最大化します。 */
+  min-width: 0; /* この指定がないと fill-available が効かない場合があります。 */
   font-family: inherit;
-  color: var(--text-color); /* 入力文字の色も忘れずに！ */
-  transition: background-color 0.2s ease-in-out; /* 背景色がふわっと変わるように！ */
+  color: var(--text-color); /* 入力文字の色を指定します。 */
+  transition: background-color 0.2s ease-in-out; /* 背景色をなめらかに変化させます。 */
 }
 input::placeholder {
-  color: #aaa; /* プレースホルダーの色もちょっと調整！ */
+  color: #aaa; /* プレースホルダーの色を調整します。 */
   opacity: 0.7;
 }
-/* isLoadingMore が true の時に main に付与されるクラスのスタイルだよ！ */
-/* この main-loading は Svelte 側で main タグに直接クラス名を指定するので、:global は不要 */
-:global(main.main-loading)::before { /* main タグに直接クラスを付与するので、:global() で囲むか、Svelte側で styles.main-loading を使う */
+/* isLoadingMore が true のときに main へ付与されるクラスのスタイルです。 */
+/* main-loading は Svelte 側で main タグに直接指定するため、:global は不要です。 */
+:global(main.main-loading)::before { /* main タグへ直接クラスを付与するため、:global() で囲みます。Svelte 側で styles.main-loading を使う方法もあります。 */
   content: "";
-  position: absolute; /* main 要素に対して絶対配置 */
+  position: absolute; /* main 要素を配置基準にします。 */
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  background-color: rgba(0, 0, 0, 0.3); /* 全体を少し暗くするオーバーレイ！ */
-  z-index: 50; /* loading-message よりは奥、他のUIよりは手前になるように調整 */
-  pointer-events: none; /* このオーバーレイがクリックとかの邪魔をしないようにね！ */
+  background-color: rgba(0, 0, 0, 0.3); /* 全体をわずかに暗くするオーバーレイです。 */
+  z-index: 50; /* loading-message より奥、他の UI より手前に配置します。 */
+  pointer-events: none; /* オーバーレイがクリック操作を妨げないようにします。 */
 }
 .message {
   color: #555;
   margin: 0.25em 0;
-  text-align: left; /* メッセージが多くなってきたら左揃えの方が見やすいよね！ */
-  margin-left: 10px; /* 左側にちょっと余白を追加！ */
-  white-space: pre-wrap; /* ← コレコレ！これで改行が効くようになるはず！ */
-  background-color: transparent; /* メッセージも透明に！ */
+  text-align: left; /* メッセージが増えた場合は左揃えにします。 */
+  margin-left: 10px; /* 左側に余白を追加します。 */
+  white-space: pre-wrap; /* 改行を有効にします。 */
+  background-color: transparent; /* メッセージも透明にします。 */
 }
-/* ★★★ ヘルプ表示の時に .message 要素に付与するクラス ★★★ */
+/* ヘルプ表示時に .message 要素へ付与するクラスです。 */
 .message-as-help-scroll {
-  /* ヘルプエリアの高さの指定だよ！ */
-  min-height: 300px; /* まず、最低でもこの高さを確保するようにしてみるね！ */
-  height: 300px;     /* 基本の高さも引き続き指定しておくよ！ */
-  overflow: hidden; /* はみ出たテキストは隠す！これが大事！ */
-  /* border: 1px solid var(--border-color); */ /* 必要なら枠線とか */
-  position: relative; /* 中の .help-scroll-inner-text を動かす基準になるよ */
-  /* 通常の .message のスタイルを上書きしたり、追加したり */
-  padding: 0.5em; /* 内側の余白は維持したいかな？ */
-  margin: 0.25em 0.5em; /* 周りの余白も維持 */
+  /* ヘルプエリアの高さを指定します。 */
+  min-height: 300px; /* 最低限の高さを確保します。 */
+  height: 300px;     /* 基本の高さも指定します。 */
+  overflow: hidden; /* はみ出したテキストは非表示にします。 */
+  /* border: 1px solid var(--border-color); */ /* 必要に応じて枠線を指定します。 */
+  position: relative; /* 内の .help-scroll-inner-text を動かす基準にします。 */
+  /* 通常の .message のスタイルを上書きまたは追加します。 */
+  padding: 0.5em; /* 内側の余白を維持します。 */
+  margin: 0.25em 0.5em; /* 周囲の余白を維持します。 */
   box-sizing: border-box;
-  flex-shrink: 0; /* もし親がflexコンテナだった場合に、この要素が縮まないようにするおまじない！ */
+  flex-shrink: 0; /* 親が flex コンテナの場合でも要素が縮まないようにします。 */
 }
-/* ★★★ ヘルプのテキストを実際に表示して動かす内側の要素 ★★★ */
+/* ヘルプのテキストを表示・スクロールさせる内側の要素です。 */
 .help-scroll-inner-text {
-  position: absolute; /* 親要素(.message-as-help-scroll)に対して絶対配置 */
+  position: absolute; /* 親要素 (.message-as-help-scroll) を配置基準にします。 */
   top: 0;
   left: 0;
-  right: 0; /* 横幅いっぱいに広がるように right も指定 */
-  /* width: 100%; だと、padding がある場合に計算がズレることがあるので left/right で指定 */
-  white-space: pre-wrap; /* 改行をちゃんと表示！ */
-  line-height: 18px; /* JS側の HELP_LINE_HEIGHT_PX と合わせようね！ */
-  transition: transform 0.05s ease-out; /* スルスル動くようにちょっとアニメーション！ */
-  /* transform: translateY(0px); JSでここを操作するよ！ */
+  right: 0; /* 横幅いっぱいに広げるため right も指定します。 */
+  /* width: 100%; だと padding がある場合に計算がずれるため、left/right で指定します。 */
+  white-space: pre-wrap; /* 改行を表示します。 */
+  line-height: 18px; /* JS 側の HELP_LINE_HEIGHT_PX と揃えます。 */
+  transition: transform 0.05s ease-out; /* スクロールをなめらかにアニメーションさせます。 */
+  /* transform: translateY(0px); JS 側でこの値を操作します。 */
 }
-.results-list-scroll-container { /* 新しいスクロールコンテナ用のスタイル！ */
+.results-list-scroll-container { /* スクロールコンテナ用のスタイルです。 */
   list-style: none;
   padding: 0;
   text-align: left;
@@ -115,60 +115,60 @@ input::placeholder {
 }
 .item:last-child { border-bottom: none; }
 .item.selected {
-  outline: 2px solid var(--item-selected); /* outlineに戻すよ！ */
-  outline-offset: -2px; /* そして、アウトラインを2px内側にオフセット！これでどうだ！ ✨ */
+  outline: 2px solid var(--item-selected); /* outline で選択状態を表します。 */
+  outline-offset: -2px; /* アウトラインを内側へ 2px オフセットします。 */
 }
 .item {
-  font-family: inherit; /* 親要素のフォントを継承するよ！ */
-  height: 35px; /* ←itemHeightと完全一致させる！ */
-  display: flex; /* アイコンとテキストエリアを横に並べるためにflexコンテナにするよ！ */
-  flex-direction: row; /* 横並びに変更！ ✨ */
-  align-items: center; /* アイコンとテキストエリアを縦方向中央に揃える！ */
-  /* justify-content はデフォルトの flex-start でOK (左寄せ) */
-  padding: 2px 0.5em; /* 上下にも少しパディング、左右はそのまま */
+  font-family: inherit; /* 親要素のフォントを継承します。 */
+  height: 35px; /* itemHeight 定数と同じ値にします。 */
+  display: flex; /* アイコンとテキストを横に並べます。 */
+  flex-direction: row; /* 横向きに配置します。 */
+  align-items: center; /* アイコンとテキストを縦方向中央に揃えます。 */
+  /* justify-content は既定値の flex-start（左寄せ）を使用します。 */
+  padding: 2px 0.5em; /* 上下にパディングを追加し、左右はそのままにします。 */
   color: var(--text-color);
   border-radius: 4px;
   transition: background-color 0.2s ease, transform 0.1s ease;
   border: 1px solid transparent;
-  margin-left: 3px; /* 左右の余白を均等に近づける！ */
-  margin-right: 3px; /* 右にも同じだけ余白を追加！ */
-  box-sizing: border-box; /* パディングやボーダーも高さに含める！ */
-  overflow: hidden; /* 中身がはみ出たら隠す！ (item-pathのellipsisのため) */
+  margin-left: 3px; /* 左右の余白を揃えます。 */
+  margin-right: 3px; /* 右側にも同じ余白を追加します。 */
+  box-sizing: border-box; /* パディングとボーダーを高さに含めます。 */
+  overflow: hidden; /* はみ出した内容を非表示にします（item-path の ellipsis 用）。 */
 }
 .item-name {
-  display: block; /* これでwidth: 100%が効きやすくなるはず！ */
-  font-size: 0.9em; /* 少しだけ小さくしてバランス調整 */
-  line-height: 1.3; /* 行間を少し詰める */
-  white-space: nowrap; /* 名前も長すぎたら省略 */
+  display: block; /* width: 100% が効きやすくなります。 */
+  font-size: 0.9em; /* 若干小さくしてバランスを調整します。 */
+  line-height: 1.3; /* 行間を詰めます。 */
+  white-space: nowrap; /* 長い名前は省略します。 */
   overflow: hidden;
   text-overflow: ellipsis;
-  width: 100%; /* 省略表示が効くように */
+  width: 100%; /* 省略表示を有効にします。 */
 }
 .item-path {
-  display: block; /* これも！ */
-  font-size: 0.7em; /* パスはかなり小さく！ */
-  color: #777; /* 色も薄めに */
-  line-height: 1.2; /* こちらも行間詰める */
-  white-space: nowrap; /* 1行で表示してはみ出たら省略 */
+  display: block; /* パスもブロック表示にします。 */
+  font-size: 0.7em; /* パスは小さめに表示します。 */
+  color: #777; /* 色を薄くします。 */
+  line-height: 1.2; /* 行間を詰めます。 */
+  white-space: nowrap; /* 1 行で表示し、はみ出たら省略します。 */
   overflow: hidden;
   text-overflow: ellipsis;
-  width: 100%; /* 省略表示が効くように */
+  width: 100%; /* 省略表示を有効にします。 */
 }
 .item-icon-area {
-  width: 20px; /* アイコン表示エリアの幅を固定 */
-  height: 100%; /* 親要素の高さに合わせる */
+  width: 20px; /* アイコン表示エリアの幅を固定します。 */
+  height: 100%; /* 親要素の高さに合わせます。 */
   display: flex;
-  align-items: center; /* アイコンを上下中央に */
-  justify-content: center; /* アイコンを左右中央に */
-  margin-right: 5px; /* テキストとの間に少し余白 */
-  flex-shrink: 0; /* コンテナが縮んでもアイコンエリアは縮まないように！ */
+  align-items: center; /* アイコンを上下中央に配置します。 */
+  justify-content: center; /* アイコンを左右中央に配置します。 */
+  margin-right: 5px; /* テキストとの間に余白を追加します。 */
+  flex-shrink: 0; /* コンテナが縮んでもアイコンエリアは縮めません。 */
 }
 .item-text-area {
-  flex-grow: 1; /* 残りのスペースを全部使う！ */
+  flex-grow: 1; /* 残りのスペースを使用します。 */
   display: flex;
-  flex-direction: column; /* 名前とパスを縦に並べる */
-  justify-content: center; /* 縦方向の中央揃え */
-  overflow: hidden; /* ここでもはみ出しは隠す！ (item-name, item-path の ellipsis のため) */
+  flex-direction: column; /* 名前とパスを縦に並べます。 */
+  justify-content: center; /* 縦方向に中央揃えします。 */
+  overflow: hidden; /* はみ出した内容を非表示にします（item-name / item-path の ellipsis 用）。 */
 }
 .item.selected {
   background-color: var(--item-selected);
@@ -176,13 +176,13 @@ input::placeholder {
   transform: scale(1.02);
 }
 .position-info {
-  font-size: 0.75em; /* かなり小さく！ */
-  color: #999; /* ちょっと薄めのグレーで控えめに */
-  text-align: right; /* 右寄せ！ */
-  margin: 1px 0.5em 0px 0.5em; /* 上にほんの少し、左右は他のメッセージと合わせる感じで、下はなし！ */
-  line-height: 1.2; /* 行間も詰めてコンパクトに！ */
+  font-size: 0.75em; /* 小さめに表示します。 */
+  color: #999; /* 薄いグレーで控えめに表示します。 */
+  text-align: right; /* 右寄せにします。 */
+  margin: 1px 0.5em 0px 0.5em; /* 上にわずかな余白を設け、左右は他のメッセージと揃えます。 */
+  line-height: 1.2; /* 行間を詰めてコンパクトにします。 */
   padding: 0;
-  height: 1em; /* 高さを固定して、表示/非表示でガタつかないようにするおまじない！ */
+  height: 1em; /* 高さを固定し、表示切り替え時のガタつきを防ぎます。 */
   position: absolute;
   right: 0px;
   bottom: 5px;
@@ -190,47 +190,47 @@ input::placeholder {
 .overflow-message {
   color: #888;
   font-size: 0.9em;
-  margin: 1px 0.5em 0.25em 0.5em; /* position-info との縦マージンを調整！ */
-  background-color: transparent; /* はみだしメッセージも透明に！ */
+  margin: 1px 0.5em 0.25em 0.5em; /* position-info との縦方向の余白を調整します。 */
+  background-color: transparent; /* はみ出しメッセージも透明にします。 */
 }
 .loading-message {
-  /* 「検索中...」のメッセージを、検索バーの下あたりに浮かせて表示するよ！ */
+  /* 「検索中...」のメッセージを検索バーの下付近に表示します。 */
   position: absolute;
-  left: 50%; /* 画面の左右中央に配置 */
-  /* 検索ボックスの垂直中央にメッセージの中心が来るようにするよ！ */
-  /* mainのpadding-top(-0.5em) + search-containerのmargin-top(0.25em) + inputの高さ(font-size 1em + padding 0.3em*2 = 1.6em)の半分(0.8em) */
+  left: 50%; /* 左右の中央に配置します。 */
+  /* 検索ボックスの垂直中央にメッセージの中心を合わせます。 */
+  /* main の padding-top(-0.5em) + search-container の margin-top(0.25em) + input の高さ(font-size 1em + padding 0.3em * 2 = 1.6em) の半分(0.8em) */
   top: calc(-0.5em + 0.25em + (1em + 0.3em * 2) / 2);
-  transform: translate(-50%, -50%); /* X方向とY方向の中心に来るように！ */
-  background-color: var(--item-bg); /* 背景を少しつけて、文字を読みやすくするよ */
-  border: 1px solid var(--border-color); /* 枠線もちょっとだけ */
-  border-radius: 6px; /* 角を丸くして、かわいく！ */
+  transform: translate(-50%, -50%); /* X 方向と Y 方向の中心に配置します。 */
+  background-color: var(--item-bg); /* 背景をわずかに付けて文字を読みやすくします。 */
+  border: 1px solid var(--border-color); /* 枠線もわずかに付けます。 */
+  border-radius: 6px; /* 角を丸めます。 */
   padding: 8px 12px;
-  color: var(--text-color); /* テキストカラーは変数を使うと統一感でるね！ */
+  color: var(--text-color); /* 変数を使用して文字色を統一します。 */
   text-align: center;
   font-style: italic;
-  z-index: 100; /* オーバーレイよりも手前に表示！ */
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2); /* ちょっとリッチに影もつけちゃう！ */
-  white-space: nowrap; /* メッセージが途中で改行されないようにするね */
-  opacity: 1; /* 前は0.8だったけど、しっかり見えるように1に戻すよ！ */
+  z-index: 100; /* オーバーレイより手前に表示します。 */
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.2); /* 影を付けて視認性を高めます。 */
+  white-space: nowrap; /* メッセージを途中で改行しません。 */
+  opacity: 1; /* 確実に見えるよう 1 に設定します。 */
 }
 
-/* 実行履歴リストのヘッダー (styles.runHistoryHeader で使うよ！) */
+/* 実行履歴リストのヘッダーです（styles.runHistoryHeader で使用）。 */
 .run-history-header {
   font-weight: bold;
   margin-bottom: 10px;
-  padding: 0 10px; /* ヘルプのテキストエリアとの見た目を合わせる感じ */
+  padding: 0 10px; /* ヘルプのテキストエリアと見た目を揃えます。 */
   color: var(--text-color);
 }
 
-/* 実行履歴リストのコンテナ (styles.runHistoryList で使うよ！) */
+/* 実行履歴リストのコンテナです（styles.runHistoryList で使用）。 */
 .run-history-list {
-  /* 特に指定がなければ空でもOK！ 必要なら余白とか設定してね */
+  /* 特に指定がなければ空でも構いません。必要に応じて余白を設定します。 */
 }
 
-/* 選択された実行履歴アイテムのスタイル (styles.selected で使うよ！) */
-.selected { /* .item.selected とは別の、汎用的な選択スタイルとして定義 */
-  background-color: var(--item-selected); /* 背景色を変数から拝借！ */
-  /* color: var(--text-color); */ /* 文字色は .run-history-item から継承される想定。もし変えたいならここで指定！ */
-  /* 例えば、背景が明るい色なら、文字は濃い色がいいよね！ */
-  /* color: #FFFFFF; /* もし背景が濃くて文字を白くしたい場合とか */
+/* 選択された実行履歴アイテムのスタイルです（styles.selected で使用）。 */
+.selected { /* .item.selected とは別の汎用的な選択スタイルとして定義します。 */
+  background-color: var(--item-selected); /* 背景色を変数から取得します。 */
+  /* color: var(--text-color); */ /* 文字色は .run-history-item から継承する想定です。変更する場合はここで指定します。 */
+  /* 背景が明るい色の場合は、文字を濃い色にすると読みやすくなります。 */
+  /* color: #FFFFFF; /* 背景が濃い場合に文字を白くする例です。 */
 }

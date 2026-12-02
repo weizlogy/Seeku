@@ -1,16 +1,16 @@
 /**
- * リスト表示・スクロール制御まわりのロジックをまとめたモジュールだよ！
- * ここではスクロール時のデータ取得や、リスト・ウィンドウ高さの計算などを担当するよ。
+ * リスト表示とスクロール制御に関するロジックをまとめたモジュールです。
+ * スクロール時のデータ取得や、リスト・ウィンドウの高さ計算を担当します。
  *
  * 使い方：
- * - handleScrollDebounced: スクロールイベント時に呼び出してね！
- * - calcListAndWindowHeight: 高さ計算用の関数だよ。
- * - calcItemCount: itemCountの計算用関数！
+ * - createScrollHandler: スクロールイベント時に呼び出すハンドラーを生成します。
+ * - calcListAndWindowHeight: 高さを計算します。
+ * - calcItemCount: itemCount を計算します。
  */
 import { INITIAL_ITEMS_TO_LOAD, RENDER_BUFFER_ITEMS, SCROLL_DEBOUNCE_MS, baseHeight, itemHeight, messageLineHeight, maxHeight } from './constants';
 
 /**
- * スクロールイベントのデバウンス付きハンドラを返すよ！
+ * スクロールイベントのデバウンス付きハンドラーを返します。
  */
 export function createScrollHandler({
   isLoadingMoreRef,
@@ -57,8 +57,8 @@ export function createScrollHandler({
 }
 
 /**
- * リストとウィンドウの高さを計算する関数だよ！
- * Svelteのリアクティブブロックから呼び出してね。
+ * リストとウィンドウの高さを計算します。
+ * Svelte のリアクティブブロックから呼び出します。
  */
 export function calcListAndWindowHeight({
   message,
@@ -82,8 +82,8 @@ export function calcListAndWindowHeight({
   let currentTotalHeight = baseHeight;
   let actualMessageHeight = 0;
   if (message) {
-    const messageLines = message.split('\n').length; // メッセージの行数を数えるよ
-    actualMessageHeight += messageLineHeight * messageLines; // 行数分の高さを確保！
+    const messageLines = message.split('\n').length; // メッセージの行数を数えます。
+    actualMessageHeight += messageLineHeight * messageLines; // 行数分の高さを確保します。
   }
   let itemsSectionTargetHeight = 0;
   if (itemCount > 0) {
@@ -108,7 +108,7 @@ export function calcListAndWindowHeight({
 }
 
 /**
- * itemCountの計算用関数！
+ * itemCount を計算します。
  */
 export function calcItemCount(totalResultsCountFromRust: number, displayLimit: number) {
   return displayLimit === -1 ? totalResultsCountFromRust : Math.min(totalResultsCountFromRust, displayLimit);

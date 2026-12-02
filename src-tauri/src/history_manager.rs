@@ -1,7 +1,7 @@
 use std::fs;
 use std::io::{BufReader, BufWriter};
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager, Wry}; // Manager を追加、AppHandle を AppHandle<Wry> に合わせることも考慮
+use tauri::{AppHandle, Manager, Wry};
 
 const SEARCH_HISTORY_FILENAME: &str = "search_history.json";
 const RUN_HISTORY_FILENAME: &str = "run_history.json";
@@ -10,7 +10,7 @@ fn get_history_path(app_handle: &AppHandle<Wry>, filename: &str) -> Result<PathB
     let app_data_dir = app_handle
         .path()
         .app_data_dir()
-        .expect("Failed to get application data directory.");
+        .expect("アプリケーションのデータディレクトリを取得できませんでした。");
 
     if !app_data_dir.exists() {
         fs::create_dir_all(&app_data_dir)
@@ -23,9 +23,9 @@ fn load_history_internal(
     app_handle: &AppHandle<Wry>,
     filename: &str,
 ) -> Result<Vec<String>, String> {
-    let path = get_history_path(app_handle, filename)?; // & を削除
+    let path = get_history_path(app_handle, filename)?;
     if !path.exists() {
-        return Ok(Vec::new()); // ファイルが存在しない場合は空の履歴を返す
+        return Ok(Vec::new()); // ファイルが存在しない場合は空の履歴を返します。
     }
 
     let file = fs::File::open(path).map_err(|e| format!("履歴ファイルを開けませんでした: {}", e))?;
@@ -38,15 +38,14 @@ fn save_history_internal(
     filename: &str,
     history: Vec<String>,
 ) -> Result<(), String> {
-    let path = get_history_path(app_handle, filename)?; // & を削除
+    let path = get_history_path(app_handle, filename)?;
     let file = fs::File::create(path).map_err(|e| format!("履歴ファイルを作成できませんでした: {}", e))?;
     let writer = BufWriter::new(file);
-    serde_json::to_writer_pretty(writer, &history) // pretty形式で保存するとデバッグしやすいよ！
+    serde_json::to_writer_pretty(writer, &history) // 整形して保存するとデバッグしやすくなります。
         .map_err(|e| format!("履歴の保存に失敗しました: {}", e))
 }
 
-// --- Public functions to be called by lib.rs commands ---
-// `async` と `#[tauri::command]` を削除し、通常の関数に変更
+// lib.rs のコマンドから呼び出す公開関数です。
 pub fn load_search_history(app_handle: &AppHandle<Wry>) -> Result<Vec<String>, String> {
     load_history_internal(app_handle, SEARCH_HISTORY_FILENAME)
 }

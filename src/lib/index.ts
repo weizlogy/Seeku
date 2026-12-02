@@ -1,1 +1,1 @@
-// place files you want to import through the `$lib` alias in this folder.
+// $lib エイリアスで読み込むファイルをこのフォルダーに配置します。

@@ -1,5 +1,5 @@
-// キーボード操作＆選択インデックス制御のロジックをまとめたよ！(๑˃̵ᴗ˂̵)و
-// Svelteの状態更新はコールバックで渡してね！
+// キーボード操作と選択インデックスの制御ロジックをまとめたモジュールです。
+// Svelte の状態更新はコールバックで渡します。
 import { tick } from 'svelte';
 import { invoke } from '@tauri-apps/api/core';
 import type { SearchResult } from './types';
@@ -11,7 +11,7 @@ import {
 } from './constants';
 
 /**
- * visibleItemsの中から、グローバルインデックスでアイテムを取得するヘルパー
+ * visibleItems の中からグローバルインデックスでアイテムを取得するヘルパーです。
  */
 export function getItemByGlobalIndex(globalIndex: number, visibleStartIndex: number, visibleItems: SearchResult[]): SearchResult | undefined {
   if (globalIndex >= visibleStartIndex && globalIndex < visibleStartIndex + visibleItems.length) {
@@ -21,8 +21,8 @@ export function getItemByGlobalIndex(globalIndex: number, visibleStartIndex: num
 }
 
 /**
- * 選択されたアイテムが表示範囲内にあるか確認し、必要ならデータを読み込んでフォーカス＆スクロールする関数！
- * Svelteの状態更新やfetchItemsは引数で渡してね！
+ * 選択されたアイテムが表示範囲内にあるか確認し、必要に応じてデータを読み込んでフォーカスとスクロールを行います。
+ * Svelte の状態更新や fetchItems は引数で渡します。
  */
 export async function ensureSelectedItemVisibleAndFocused({
   selectedIndex,
@@ -41,7 +41,7 @@ export async function ensureSelectedItemVisibleAndFocused({
   itemHeight,
   justFocusedByKeyEvent,
   setJustFocusedByKeyEvent,
-  resultsContainerElement // ★★★ 引数デストラクチャリングに resultsContainerElement を追加！ ★★★
+  resultsContainerElement
 }: {
   selectedIndex: number,
   visibleStartIndex: number,
@@ -59,11 +59,11 @@ export async function ensureSelectedItemVisibleAndFocused({
   itemHeight: number,
   justFocusedByKeyEvent: boolean,
   setJustFocusedByKeyEvent: (v: boolean) => void,
-  resultsContainerElement: HTMLElement | null // ★★★ スクロールコンテナ要素を受け取る！ ★★★
+  resultsContainerElement: HTMLElement | null // スクロールコンテナ要素
 }) {
   await tickFn();
   if (selectedIndex === -1) {
-    // input欄にフォーカスはSvelte側でやってね！
+    // input 欄へのフォーカスは Svelte 側で行います。
     return;
   }
   const currentItem = getItemByGlobalIndex(selectedIndex, visibleStartIndex, visibleItems);
@@ -84,7 +84,7 @@ export async function ensureSelectedItemVisibleAndFocused({
 }
 
 /**
- * 実際にフォーカスとスクロールを行う関数
+ * フォーカスとスクロールを実際に行う関数です。
  */
 export async function focusAndScrollToSelectedItem({
   selectedIndex,
@@ -94,7 +94,7 @@ export async function focusAndScrollToSelectedItem({
   FOCUS_RETRY_LIMIT,
   RENDER_BUFFER_ITEMS,
   isTriggeredByKeyEvent = false,
-  resultsContainer: resultsContainerFromSvelte // ★★★ Svelteから渡されたコンテナ要素を使うよ！ ★★★
+  resultsContainer: resultsContainerFromSvelte // Svelte から渡されたコンテナ要素を使用します。
 }: {
   selectedIndex: number,
   visibleStartIndex: number,
@@ -103,16 +103,16 @@ export async function focusAndScrollToSelectedItem({
   FOCUS_RETRY_LIMIT: number,
   RENDER_BUFFER_ITEMS: number,
   isTriggeredByKeyEvent?: boolean,
-  resultsContainer: HTMLElement | null // ★★★ 型定義も更新！ ★★★
+  resultsContainer: HTMLElement | null
 }) {
-  const resultsContainer = resultsContainerFromSvelte; // ★★★ document.querySelector の代わりに引数を使う！ ★★★
+  const resultsContainer = resultsContainerFromSvelte; // document.querySelector の代わりに引数を使用します。
   await new Promise(resolve => requestAnimationFrame(resolve));
   if (selectedIndex === -1) {
     return;
   }
   const localIndex = selectedIndex - visibleStartIndex;
   // console.log(`[ScrollDebug]   localIndex: ${localIndex} (selectedIndex: ${selectedIndex}, visibleStartIndex: ${visibleStartIndex})`);
-  // const scrollTopBeforeFocusLogic = resultsContainer ? resultsContainer.scrollTop : 0; // 意図しないスクロールを防ぐためだったが、キー操作のスクロールを阻害する可能性があるので一旦コメントアウト
+  // const scrollTopBeforeFocusLogic = resultsContainer ? resultsContainer.scrollTop : 0; // 意図しないスクロールを防ぐための処理ですが、キー操作のスクロールを阻害する可能性があるためコメントアウトしています。
   if (resultsContainer && localIndex >= 0 && localIndex < visibleItems.length) {
     // console.log(`[ScrollDebug]   resultsContainer IS VALID and localIndex IS IN RANGE.`);
     for (let i = 0; i < FOCUS_RETRY_LIMIT; i++) {
@@ -120,32 +120,32 @@ export async function focusAndScrollToSelectedItem({
       await new Promise(requestAnimationFrame);
       const targetElement = resultsContainer.querySelector(`div[data-index="${selectedIndex}"]`) as HTMLElement | null;
       if (targetElement) {
-        targetElement.focus({ preventScroll: true }); // ★ ブラウザの自動スクロールを抑制！
+        targetElement.focus({ preventScroll: true }); // ブラウザの自動スクロールを抑制します。
         if (isTriggeredByKeyEvent && resultsContainer) {
-          const scrollTop = resultsContainer.scrollTop; // 現在のスクロール位置
-          const containerHeight = resultsContainer.clientHeight; // コンテナの表示高さ
-          const itemOffsetTop = targetElement.offsetTop; // アイテムのコンテナ内でのY位置
-          const itemHeightActual = targetElement.offsetHeight; // アイテムの実際の高さ (itemHeight定数より正確かも)
+          const scrollTop = resultsContainer.scrollTop; // 現在のスクロール位置を取得します。
+          const containerHeight = resultsContainer.clientHeight; // コンテナの表示高さを取得します。
+          const itemOffsetTop = targetElement.offsetTop; // アイテムのコンテナ内での Y 位置を取得します。
+          const itemHeightActual = targetElement.offsetHeight; // アイテムの実際の高さを取得します。（itemHeight 定数より正確な値です）
 
-          const buffer = 5; // スクロールした後に、アイテムの上下に欲しい小さな余白 (ピクセル)
+          const buffer = 5; // スクロール後にアイテムの上下に確保する余白（ピクセル）です。
 
-          let newScrollTop = scrollTop; // 新しいスクロール位置の候補
+          let newScrollTop = scrollTop; // 新しいスクロール位置の候補です。
 
-          // 1. アイテムがコンテナの上端より上にはみ出しているか、または上端に近すぎる場合
+          // 1. アイテムがコンテナの上端より上にはみ出している場合、または上端に近すぎる場合です。
           if (itemOffsetTop < scrollTop + buffer) {
             newScrollTop = itemOffsetTop - buffer;
           }
-          // 2. アイテムがコンテナの下端より下にはみ出しているか、または下端に近すぎる場合
-          //    (else if にしないと、アイテムがコンテナより大きい場合に両方trueになってしまうかも)
+          // 2. アイテムがコンテナの下端より下にはみ出している場合、または下端に近すぎる場合です。
+          //    （else if にしないと、アイテムがコンテナより大きい場合に両方の条件が true になります。）
           else if (itemOffsetTop + itemHeightActual > scrollTop + containerHeight - buffer) {
             newScrollTop = itemOffsetTop + itemHeightActual - containerHeight + buffer;
           }
 
-          // スクロール位置を0以上に、かつ最大スクロール可能量以下に制限するよ
+          // スクロール位置を 0 以上、かつ最大スクロール可能量以下に制限します。
           const maxScroll = resultsContainer.scrollHeight - containerHeight;
-          const finalNewScrollTop = Math.max(0, Math.min(newScrollTop, maxScroll < 0 ? 0 : maxScroll)); // maxScrollがマイナスなら0
+          const finalNewScrollTop = Math.max(0, Math.min(newScrollTop, maxScroll < 0 ? 0 : maxScroll)); // maxScroll がマイナスの場合は 0 にします。
 
-          if (Math.abs(scrollTop - finalNewScrollTop) > 0.5) { // わずかな差でも更新するように (toFixed(0)だと整数しか見ないからね)
+          if (Math.abs(scrollTop - finalNewScrollTop) > 0.5) { // わずかな差でも更新します。（toFixed(0) では整数しか判定できません）
             resultsContainer.scrollTop = finalNewScrollTop;
           }
         }
@@ -155,7 +155,7 @@ export async function focusAndScrollToSelectedItem({
   } else {
   }
 }
-// ★★★ ここから新しいモード別ハンドラ関数たち！ ★★★
+// 以下、モード別のキーハンドラー関数を定義します。
 
 export interface RunHistoryModeKeydownContext {
   runHistory: string[];
@@ -164,7 +164,7 @@ export interface RunHistoryModeKeydownContext {
   executeAndExitRunHistoryMode: (itemPath: string) => Promise<void>;
   setIsRunHistoryModeActive: (isActive: boolean) => void;
   focusSearchInput: () => void;
-  // searchTerm: string; // 文字入力でモード解除するために必要なら追加
+  // searchTerm: string; // 文字入力でモードを解除する場合に必要であれば追加します。
 }
 
 export async function handleRunHistoryModeKeydown(event: KeyboardEvent, context: RunHistoryModeKeydownContext) {
@@ -188,10 +188,10 @@ export async function handleRunHistoryModeKeydown(event: KeyboardEvent, context:
     context.setIsRunHistoryModeActive(false);
     context.setSelectedRunHistoryIndex(-1);
     context.focusSearchInput();
-    // この後の通常検索モードの処理にイベントを渡すため、ここでは event.stopPropagation() しない
+    // 後続の通常検索モードの処理にイベントを渡すため、ここでは event.stopPropagation() を呼び出しません。
   } else {
-    // 上記以外のキーは実行履歴モード中は無視
-    event.stopPropagation(); // 他のハンドラに影響しないように
+    // 上記以外のキーは実行履歴モード中は無視します。
+    event.stopPropagation(); // 他のハンドラーに影響しないようにします。
   }
 }
 
@@ -204,7 +204,7 @@ export interface HelpModeKeydownContext {
   setIsHelpModeActive: (isActive: boolean) => void;
   setHelpContentText: (text: string) => void;
   focusSearchInput: () => void;
-  // ウィンドウサイズ復元のためのコールバックも必要なら追加
+  // ウィンドウサイズを復元するためのコールバックも必要であれば追加します。
   restoreWindowHeightBeforeHelp?: () => Promise<void>;
   setSelectedIndex: (idx: number) => void;
 }
@@ -236,9 +236,9 @@ export async function handleHelpModeKeydown(event: KeyboardEvent, context: HelpM
     if (context.restoreWindowHeightBeforeHelp) await context.restoreWindowHeightBeforeHelp();
     context.setSelectedIndex(-1);
     context.focusSearchInput();
-    // この後の通常検索モードの処理にイベントを渡すため、ここでは event.stopPropagation() しない
+    // 後続の通常検索モードの処理にイベントを渡すため、ここでは event.stopPropagation() を呼び出しません。
   } else {
-    event.stopPropagation(); // 他のハンドラに影響しないように
+    event.stopPropagation(); // 他のハンドラーに影響しないようにします。
   }
 }
 
@@ -256,8 +256,8 @@ export async function handleSearchHistoryBrowseKeydown(event: KeyboardEvent, con
   if (context.searchHistory.length === 0) return;
 
   if (context.currentHistoryIndex === -1 && context.userInputBeforeHistoryBrowse === null) {
-    // 履歴ブラウズ開始前に現在の入力内容を保存 (Svelte側で searchTerm を直接参照する形でも良い)
-    // context.setUserInputBeforeHistoryBrowse(currentSearchTerm); // Svelte側で管理
+    // 履歴のブラウズを開始する前に現在の入力内容を保存します。（Svelte 側で searchTerm を直接参照する方法でも構いません）
+    // context.setUserInputBeforeHistoryBrowse(currentSearchTerm); // Svelte 側で管理します。
   }
 
   let newHistoryIndex = context.currentHistoryIndex;
@@ -278,7 +278,7 @@ export interface NormalSearchKeydownContext {
   event: KeyboardEvent,
   itemCount: number,
   selectedIndex: number,
-  navigateAndFocus: (newIndex: number) => Promise<void>, // selectedIndexの更新とフォーカス/スクロール
+  navigateAndFocus: (newIndex: number) => Promise<void>, // selectedIndex の更新とフォーカス、スクロールを行います。
   totalResultsCountFromRust: number,
   visibleItems: SearchResult[],
   visibleStartIndex: number,
@@ -338,7 +338,7 @@ export async function handleNormalSearchKeydown(context: NormalSearchKeydownCont
         if (itemToExecute) {
           if (event.ctrlKey) {
             invoke('open_path_as_admin', { path: itemToExecute.path })
-              .catch(err => console.error('管理者権限での実行に失敗しちゃった… (´；ω；｀)', err));
+              .catch(err => console.error('管理者権限での実行に失敗しました。', err));
           } else {
             executeResult(itemToExecute);
           }
@@ -354,18 +354,18 @@ export async function handleNormalSearchKeydown(context: NormalSearchKeydownCont
 
 export interface ResultItemKeydownContext {
   event: KeyboardEvent;
-  localIndex: number; // このアイテムのvisibleItems内でのインデックス
+  localIndex: number; // このアイテムの visibleItems 内でのインデックスです。
   itemCount: number;
   selectedIndex: number;
-  // setSelectedIndex: (idx: number) => void; // navigateAndFocus に統合
+  // setSelectedIndex: (idx: number) => void; // navigateAndFocus に統合されています。
   totalResultsCountFromRust: number;
   visibleItems: SearchResult[];
   visibleStartIndex: number;
   getItemByGlobalIndexFn: (globalIndex: number) => SearchResult | undefined;
   executeResult: (item: SearchResult) => void;
   // ensureSelectedItemVisibleAndFocusedFn: (isTriggeredByKeyEvent: boolean, resetKeyEventFlag: boolean) => Promise<void>;
-  // justFocusedByKeyEvent: boolean; // navigateAndFocus内で処理
-  // setJustFocusedByKeyEvent: (v: boolean) => void; // navigateAndFocus内で処理
+  // justFocusedByKeyEvent: boolean; // navigateAndFocus 内で処理します。
+  // setJustFocusedByKeyEvent: (v: boolean) => void; // navigateAndFocus 内で処理します。
   navigateAndFocus: (newIndex: number) => Promise<void>;
 }
 
@@ -414,7 +414,7 @@ export async function handleResultItemKeydown(context: ResultItemKeydownContext)
       if (itemToExecute) {
         if (event.ctrlKey) {
           invoke('open_path_as_admin', { path: itemToExecute.path })
-            .catch(err => console.error('管理者権限での実行に失敗しちゃった… (´；ω；｀)', err));
+            .catch(err => console.error('管理者権限での実行に失敗しました。', err));
         } else {
           executeResult(itemToExecute);
         }
@@ -424,23 +424,23 @@ export async function handleResultItemKeydown(context: ResultItemKeydownContext)
 }
 
 /**
- * リストアイテム用のkeydownハンドラ
+ * リストアイテム用の keydown ハンドラーです。
  */
 export async function handleResultKeydown({
   event,
   idx,
   itemCount,
-  // selectedIndex, // handleResultItemKeydown には selectedIndex は直接渡さない（navigateAndFocus経由で処理）
-  // setSelectedIndex, // handleResultItemKeydown は navigateAndFocus を使うので不要
+  // selectedIndex, // handleResultItemKeydown には selectedIndex を直接渡しません。（navigateAndFocus 経由で処理します）
+  // setSelectedIndex, // handleResultItemKeydown は navigateAndFocus を使うため不要です。
   totalResultsCountFromRust,
   visibleItems,
   visibleStartIndex,
   getItemByGlobalIndexFn,
   executeResult,
-  // ensureSelectedItemVisibleAndFocusedFn, // navigateAndFocus に統合
-  // justFocusedByKeyEvent, // navigateAndFocus で処理
-  // setJustFocusedByKeyEvent, // navigateAndFocus で処理
-  navigateAndFocus // ★★★ これを渡すように変更！ ★★★
+  // ensureSelectedItemVisibleAndFocusedFn, // navigateAndFocus に統合されています。
+  // justFocusedByKeyEvent, // navigateAndFocus で処理します。
+  // setJustFocusedByKeyEvent, // navigateAndFocus で処理します。
+  navigateAndFocus
 }: {
   event: KeyboardEvent,
   idx: number,
@@ -452,15 +452,15 @@ export async function handleResultKeydown({
   visibleStartIndex: number,
   getItemByGlobalIndexFn: (globalIndex: number) => SearchResult | undefined,
   executeResult: (item: SearchResult) => void,
-  navigateAndFocus: (newIndex: number) => Promise<void> // ★★★ 型定義も更新！ ★★★
+  navigateAndFocus: (newIndex: number) => Promise<void>
 }) {
-  // 新しい handleResultItemKeydown を呼び出すよ！
-  // 必要な情報を context オブジェクトにまとめて渡すイメージだね。
+  // handleResultItemKeydown を呼び出します。
+  // 必要な情報を context オブジェクトにまとめて渡します。
   await handleResultItemKeydown({
     event,
     localIndex: idx,
     itemCount,
-    selectedIndex: -1, // handleResultItemKeydown は selectedIndex を直接使わないのでダミー値を渡すか、型定義から削除してもOK
+    selectedIndex: -1, // handleResultItemKeydown は selectedIndex を直接使わないためダミー値を渡します。
     totalResultsCountFromRust,
     visibleItems,
     visibleStartIndex,
@@ -470,5 +470,4 @@ export async function handleResultKeydown({
   });
 }
 
-// これでキーボード系のロジックはここに集約！
-// (っ´ω`c)
+// キーボード系のロジックはこのモジュールに集約されています。

@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { SearchResultSlice } from './types';
 
 /**
- * 指定範囲の検索アイテムをRustから取得する関数
+ * 指定範囲の検索アイテムを Rust から取得します。
  * @param startIndex 取得開始インデックス
  * @param count 取得件数
  * @returns 検索結果スライス
@@ -17,7 +17,7 @@ export async function fetchItemsFromRust(startIndex: number, count: number): Pro
 }
 
 /**
- * 検索キーワードでRustに検索を依頼する関数
+ * 検索キーワードで Rust に検索を依頼します。
  * @param keyword 検索キーワード
  * @param initialCount 最初に取得する件数
  * @returns 検索結果スライス
@@ -30,7 +30,7 @@ export async function performSearch(keyword: string, initialCount: number): Prom
 }
 
 /**
- * ファイル/フォルダのアイコンタイプをRustから取得する関数
+ * ファイル/フォルダのアイコンタイプを Rust から取得します。
  * @param filePath ファイルパス
  * @returns 'file' | 'folder' | null
  */

@@ -1,4 +1,4 @@
-// 型定義まとめたよ！(๑˃̵ᴗ˂̵)
+// 型定義をまとめました。
 export interface SearchResult {
   name: string;
   path: string;

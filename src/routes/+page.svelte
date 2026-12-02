@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { get } from 'svelte/store'; // ← これを追加！
-  import { browser } from '$app/environment'; // ★★★ これを追加してね！ ★★★
+  import { get } from 'svelte/store';
+  import { browser } from '$app/environment';
   import { PhysicalSize, PhysicalPosition } from '@tauri-apps/api/window';
   import { invoke } from '@tauri-apps/api/core';
   import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -14,17 +14,17 @@
     INITIAL_ITEMS_TO_LOAD,
     RENDER_BUFFER_ITEMS,
     FOCUS_RETRY_LIMIT,
-    DEFAULT_MAX_HISTORY_COUNT, // ← 追加！
+    DEFAULT_MAX_HISTORY_COUNT,
     DEFAULT_WINDOW_WIDTH,
     DEFAULT_WINDOW_OPACITY,
     DEFAULT_WINDOW_BACKGROUND_COLOR
   } from '$lib/constants';
   import { fetchItemsFromRust, performSearch, getIconType } from '$lib/searchLogic';
-  // SETTINGS_KEY_MAX_SEARCH_HISTORY は windowLogic 側で使うのでここでは不要
+  // SETTINGS_KEY_MAX_SEARCH_HISTORY は windowLogic 側で使用するため、ここでは使用しません。
   import { applyInitialSettings, loadWindowSettings, saveWindowSettings as saveWindowSettingsToRust } from '$lib/windowLogic';
-  import { setLocale as setI18nLocale, currentLocale as i18nLocaleStore, availableLocales as i18nAvailableLocales, $_ as t } from '$lib/i18n'; // ← インポート追加！
+  import { setLocale as setI18nLocale, currentLocale as i18nLocaleStore, availableLocales as i18nAvailableLocales, $_ as t } from '$lib/i18n';
   import { createScrollHandler, calcListAndWindowHeight, calcItemCount } from '$lib/listViewLogic';
-  import { handleCommand as processCommand } from '$lib/commandHandler'; // ← コマンド処理をインポート！
+  import { handleCommand as processCommand } from '$lib/commandHandler'; // コマンド処理の関数です。
   import {
     ensureSelectedItemVisibleAndFocused,
     getItemByGlobalIndex,
@@ -36,72 +36,71 @@
   } from '$lib/keyboardHandlers';
   import styles from './+page.module.css';
 
-  let searchInput: HTMLInputElement; // input要素を後でつかまえるためのおてて！
+  let searchInput: HTMLInputElement; // 検索入力欄の要素を保持します。
   let searchTerm: string = '';
   let message: string = '';
-  // ★★★ ヘルプ擬似スクロール用のおててたち (既存のmessage欄を使う版！) ★★★
-  let isHelpModeActive: boolean = false;    // ヘルプ表示中かどうかのフラグだよ！
-  let helpContentText: string = '';         // 表示するヘルプのテキスト全部！
-  let helpScrollTransformY: number = 0;     // ヘルプをどれだけY軸方向に動かすか！
-  const HELP_LINE_HEIGHT_PX: number = 18;   // ヘルプ1行あたりの高さ（CSSのline-heightと合わせようね！）
-  let previousWindowHeightBeforeHelp: number | undefined = undefined; // ヘルプモードに入る前のウィンドウの高さを記憶するおてて！
-  let initialWindowHeight: number | undefined = undefined; // ★★★ アプリ起動時のウィンドウの高さを記憶するおてて！ ★★★
-  let previousWindowHeightBeforeRunHistory: number | undefined = undefined; // 実行履歴モードに入る前のウィンドウの高さを記憶するおてて！
-  let messageAreaElementRef: HTMLElement | null = null; // メッセージ表示エリアのDOM要素への参照！
-  let helpInnerContentElementRef: HTMLElement | null = null; // ヘルプのインナーテキスト要素の参照！
-  // ★★★ ここまで追加 ★★★
+  // ヘルプの擬似スクロール表示に使用する状態です。
+  let isHelpModeActive: boolean = false;    // ヘルプを表示中かどうかのフラグです。
+  let helpContentText: string = '';         // 表示するヘルプのテキストです。
+  let helpScrollTransformY: number = 0;     // ヘルプのY軸方向の移動量です。
+  const HELP_LINE_HEIGHT_PX: number = 18;   // ヘルプ1行あたりの高さです（CSSのline-heightと一致させます）。
+  let previousWindowHeightBeforeHelp: number | undefined = undefined; // ヘルプモードに入る前のウィンドウの高さを保持します。
+  let initialWindowHeight: number | undefined = undefined; // アプリ起動時のウィンドウの高さを保持します。
+  let previousWindowHeightBeforeRunHistory: number | undefined = undefined; // 実行履歴モードに入る前のウィンドウの高さを保持します。
+  let messageAreaElementRef: HTMLElement | null = null; // メッセージ表示エリアのDOM要素への参照です。
+  let helpInnerContentElementRef: HTMLElement | null = null; // ヘルプのテキスト要素への参照です。
 
-  // ★★★ 実行履歴関連のおててたち！ ★★★
-  let runHistory: string[] = []; // 実行履歴を保持する配列だよ！新しいものが先頭！
-  let isRunHistoryModeActive: boolean = false; // 実行履歴表示中かどうかのフラグ！
-  let selectedRunHistoryIndex: number = -1; // 実行履歴表示中の選択インデックス！ (-1は未選択)
+  // 実行履歴に関する状態です。
+  let runHistory: string[] = []; // 実行履歴を保持する配列です。新しい項目が先頭になります。
+  let isRunHistoryModeActive: boolean = false; // 実行履歴を表示中かどうかのフラグです。
+  let selectedRunHistoryIndex: number = -1; // 実行履歴表示中の選択インデックスです（-1は未選択）。
 
-  let visibleItems: SearchResult[] = []; // 今、画面に見えてる範囲のアイテムたち！ ✨
-  let visibleStartIndex: number = 0;     // visibleItems が、全体の何番目から始まってるか！
+  let visibleItems: SearchResult[] = []; // 現在画面に表示する範囲の項目です。
+  let visibleStartIndex: number = 0;     // visibleItems が全体の何番目から始まるかを示す値です。
 
-  let displayLimit: number = -1; // デフォルトは無制限！
-  let totalResultsCountFromRust: number = 0; // Rustセンパイが教えてくれた総検索結果数！
-  let overflowMessageText = ''; // 上限を超えたときに出すメッセージ！
+  let displayLimit: number = -1; // 既定値は無制限です。
+  let totalResultsCountFromRust: number = 0; // Rust 側から取得した検索結果の総数です。
+  let overflowMessageText = ''; // 表示上限を超えた場合に表示するメッセージです。
 
-  // -1はinput欄、0～は候補リストのインデックス！
-  // selectedIndex は、全体のインデックスを指すようにするよ！
-  // (visibleItemsの中のインデックスじゃないから注意！)
+  // -1 は入力欄、0 以上は候補リストのインデックスです。
+  // selectedIndex は全体のインデックスを指します。
+  // visibleItems 内のインデックスではないため注意してください。
   let selectedIndex: number = -1;
 
-  let currentWindowWidth: number | undefined = DEFAULT_WINDOW_WIDTH; // 初期値も設定しておくね！
+  let currentWindowWidth: number | undefined = DEFAULT_WINDOW_WIDTH; // 初期値を設定します。
   let currentWindowX: number | undefined = undefined;
   let currentWindowY: number | undefined = undefined;
-  let currentOpacity: number = DEFAULT_WINDOW_OPACITY * 100; // ウィンドウの透明度だよ！0-100の整数で管理！
-  let currentBackgroundColor: string = DEFAULT_WINDOW_BACKGROUND_COLOR; // ウィンドウの背景色！ CSSで使える色文字列だよ
+  let currentOpacity: number = DEFAULT_WINDOW_OPACITY * 100; // ウィンドウの透明度です。0～100の整数で管理します。
+  let currentBackgroundColor: string = DEFAULT_WINDOW_BACKGROUND_COLOR; // ウィンドウの背景色です。CSS で使用できる色文字列です。
 
-  let settingsApplied = false; // 設定が適用されたかな？ (<em>´ω｀</em>)
-  let initialSettingsError: string | null = null; // 設定読み込みでエラーが出ちゃった？
-  let listVisibleHeight: number = 0; // リスト表示エリアの実際の高さ！ (CSSピクセル)
+  let settingsApplied = false; // 設定が適用されたかどうかのフラグです。
+  let initialSettingsError: string | null = null; // 設定の読み込み時に発生したエラーです。
+  let listVisibleHeight: number = 0; // リスト表示エリアの実際の高さです（CSS ピクセル）。
 
-  let isLoadingMore = false; // 追加のアイテムを読み込み中かな？フラグ！
-  let resultsListScrollContainerElement: HTMLElement | null = null; // ★★★ スクロールコンテナのDOM要素を保持するおてて！ ★★★
-  let justFocusedByKeyEvent = false; // キーイベントでフォーカスした直後かな？フラグ！ ✨
+  let isLoadingMore = false; // 追加の項目を読み込み中かどうかのフラグです。
+  let resultsListScrollContainerElement: HTMLElement | null = null; // スクロールコンテナのDOM要素を保持します。
+  let justFocusedByKeyEvent = false; // キーイベントでフォーカスした直後かどうかのフラグです。
 
-  // ★★★ 検索履歴関連のおててたち！ ★★★
-  let searchHistory: string[] = []; // 検索履歴を保持する配列だよ！新しいものが先頭！
-  let maxHistoryCount: number = DEFAULT_MAX_HISTORY_COUNT; // 履歴の最大保存件数！設定から読み込むよ！
-  let currentHistoryIndex: number = -1; // Ctrl+↑/↓で履歴を巡回するときのインデックス！ (-1は未選択)
-  let userInputBeforeHistoryBrowse: string | null = null; // 履歴閲覧前にユーザーが入力してた文字列を一時保存！
+  // 検索履歴に関する状態です。
+  let searchHistory: string[] = []; // 検索履歴を保持する配列です。新しい項目が先頭になります。
+  let maxHistoryCount: number = DEFAULT_MAX_HISTORY_COUNT; // 履歴の最大保存件数です。設定から読み込みます。
+  let currentHistoryIndex: number = -1; // Ctrl+↑/↓ で履歴を巡回する際のインデックスです（-1は未選択）。
+  let userInputBeforeHistoryBrowse: string | null = null; // 履歴を閲覧する前に入力された文字列を一時的に保持します。
   /**
-   * 指定された色と透明度から `rgba()` 形式のCSS文字列を生成するヘルパー関数だよ！
+   * 指定された色と透明度から `rgba()` 形式のCSS文字列を生成します。
    * @param color CSSで有効な色文字列 (例: "red", "#FF0000", "rgb(255,0,0)")
    * @param opacityPercent 透明度 (0-100)
    * @returns rgba(r, g, b, a) 形式の文字列
    */
   function getRgbaWithOpacity(color: string, opacityPercent: number): string {
-    const alpha = Math.max(0, Math.min(100, opacityPercent)) / 100; // 0.0 - 1.0 に変換
+    const alpha = Math.max(0, Math.min(100, opacityPercent)) / 100; // 0.0～1.0 に変換します。
 
     if (browser) {
-      // ブラウザ環境なら、DOMを使って色を正確に解釈しようとするよ！
-      // 一時的なDOM要素を使って、ブラウザに色を解釈させて "rgb(r, g, b)" 形式を取得するよ
+      // ブラウザ環境では、DOM を使用して色を解釈します。
+      // 一時的なDOM要素を用いてブラウザに色を解釈させ、"rgb(r, g, b)" 形式を取得します。
       const tempEl = document.createElement('div');
       tempEl.style.color = color;
-      tempEl.style.display = 'none'; // 画面には表示しないよ
+      tempEl.style.display = 'none'; // 画面には表示しません。
       document.body.appendChild(tempEl);
       const computedColor = window.getComputedStyle(tempEl).color;
       document.body.removeChild(tempEl);
@@ -110,20 +109,20 @@
       if (match) {
         return `rgba(${match[1]}, ${match[2]}, ${match[3]}, ${alpha})`;
       }
-      // DOMでの解釈に失敗した場合は、下のフォールバック処理に進むよ
+      // DOM での解釈に失敗した場合は、以下のフォールバック処理に進みます。
     }
 
-    // SSR環境、またはブラウザでDOM解釈に失敗した場合のフォールバック処理だよ！
-    // まずはよく使われるHEX形式 (#RRGGBB や #RGB) を直接パースしてみるね！
+    // SSR環境、またはブラウザでDOM解釈に失敗した場合のフォールバック処理です。
+    // まず、よく使われるHEX形式 (#RRGGBB や #RGB) を直接解析します。
     if (color.startsWith('#')) {
       let hex = color.slice(1);
       let r: number | undefined, g: number | undefined, b: number | undefined;
 
-      if (hex.length === 3) { // #RGB形式
+      if (hex.length === 3) { // #RGB形式です。
         r = parseInt(hex[0] + hex[0], 16);
         g = parseInt(hex[1] + hex[1], 16);
         b = parseInt(hex[2] + hex[2], 16);
-      } else if (hex.length === 6) { // #RRGGBB形式
+      } else if (hex.length === 6) { // #RRGGBB形式です。
         r = parseInt(hex.substring(0, 2), 16);
         g = parseInt(hex.substring(2, 4), 16);
         b = parseInt(hex.substring(4, 6), 16);
@@ -134,161 +133,158 @@
       }
     }
 
-    // 次に、rgb() や rgba() 形式だったら、そこからRGB値を取り出してみるね！
-    // (もし元々alphaがあっても、新しい `alpha` で上書きするよ)
+    // 次に、rgb() または rgba() 形式の場合は、そこからRGB値を取り出します。
+    // (元々alphaがあっても、新しい `alpha` で上書きします。)
     const rgbMatch = color.match(/^rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*[\d.]+)?\)$/i);
     if (rgbMatch) {
       return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
     }
 
-    // どうしても解釈できなかったら、ごめんね！デフォルトの白背景にしちゃうね。
+    // 解釈できなかった場合は、既定の白背景を使用します。
     const contextMessage = browser ? "クライアントサイド" : "サーバーサイド(SSR)";
-    console.warn(`${contextMessage}での色の解釈に失敗しちゃった… ("${color}")。デフォルトの白背景を使うね。`);
+    console.warn(`${contextMessage}での色の解釈に失敗しました ("${color}")。既定の白背景を使用します。`);
     return `rgba(255, 255, 255, ${alpha})`;
   }
 
-  // $: リアクティブステートメントで <main> のスタイルを動的に生成！
+  // リアクティブステートメントで <main> のスタイルを動的に生成します。
   $: mainStyle = `background-color: ${getRgbaWithOpacity(currentBackgroundColor, currentOpacity)};`;
 
   /**
-   * ウィンドウの透明度を設定し、設定を保存する関数
+   * ウィンドウの透明度を設定し、設定を保存します。
    * @param opacityValue 0から100の整数
    */
   async function setWindowOpacity(opacityValue: number) {
-    const newOpacityForTauri = Math.max(0, Math.min(100, opacityValue)) / 100; // 0.0 - 1.0 に変換
-    currentOpacity = opacityValue; // UI表示用に0-100で保持
-    // const appWindow = WebviewWindow.getCurrent(); // ウィンドウ全体の透明度API呼び出しはしないよ！
-    // await appWindow.setOpacity(newOpacityForTauri); // これもコメントアウト！
+    const newOpacityForTauri = Math.max(0, Math.min(100, opacityValue)) / 100; // 0.0～1.0 に変換します。
+    currentOpacity = opacityValue; // UI表示用に0～100で保持します。
+    // const appWindow = WebviewWindow.getCurrent(); // ウィンドウ全体の透明度APIは呼び出しません。
+    // await appWindow.setOpacity(newOpacityForTauri); // 同上、使用しません。
     await saveWindowSettingsToRust({
       opacity: newOpacityForTauri,
-      backgroundColor: currentBackgroundColor, // 背景色も一緒に保存！
-      maxSearchHistory: maxHistoryCount, // 履歴の最大件数も保存！
+      backgroundColor: currentBackgroundColor, // 背景色も同時に保存します。
+      maxSearchHistory: maxHistoryCount, // 履歴の最大件数も保存します。
       width: currentWindowWidth, x: currentWindowX, y: currentWindowY, displayLimit
     });
   }
 
   /**
-   * ウィンドウの背景色を設定し、設定を保存する関数
+   * ウィンドウの背景色を設定し、設定を保存します。
    * @param color CSSで有効な色文字列
    */
   async function setWindowBackgroundColor(color: string) {
     currentBackgroundColor = color;
     await saveWindowSettingsToRust({
       backgroundColor: currentBackgroundColor,
-      opacity: currentOpacity / 100, // 透明度も現在のものを0.0-1.0で渡す
-      maxSearchHistory: maxHistoryCount, // 履歴の最大件数も保存！
+      opacity: currentOpacity / 100, // 透明度も現在の値を0.0～1.0で渡します。
+      maxSearchHistory: maxHistoryCount, // 履歴の最大件数も保存します。
       width: currentWindowWidth, x: currentWindowX, y: currentWindowY, displayLimit
     });
   }
 
-  // ★★★ 検索履歴をRustセンパイに保存してもらう関数！ ★★★
+  // 検索履歴を Rust 側に保存する関数です。
   async function saveSearchHistoryToBackend() {
     try {
-      await invoke('save_search_history_cmd', { history: searchHistory }); // ★★★ コマンド名を修正！ ★★★
+      await invoke('save_search_history_cmd', { history: searchHistory });
     } catch (error) {
-      console.error('検索履歴の保存に失敗しちゃった… (´；ω；｀)', error);
-      // ここでユーザーに通知してもいいかもだけど、頻繁に呼ばれる可能性があるのでコンソールログだけに留めるね
+      console.error('検索履歴の保存に失敗しました。', error);
+      // 頻繁に呼び出されるため、ユーザーへの通知は行わずコンソールログに記録します。
     }
   }
 
-  // ★★★ 新しい検索語を履歴に追加する関数！ ★★★
+  // 新しい検索語を履歴に追加する関数です。
   function addSearchTermToHistory(term: string) {
-    if (!term.trim() || term.startsWith('/')) { // 空の検索語やコマンドは履歴に追加しないよ！
+    if (!term.trim() || term.startsWith('/')) { // 空の検索語やコマンドは履歴に追加しません。
       return;
     }
-    // 新しい検索語を先頭に追加して、重複があれば古い方を消すよ
+    // 新しい検索語を先頭に追加し、重複があれば古い方を削除します。
     const newHistory = [term, ...searchHistory.filter(h => h !== term)];
-    searchHistory = newHistory.slice(0, maxHistoryCount); // 最大件数を超えないようにカット！
+    searchHistory = newHistory.slice(0, maxHistoryCount); // 最大件数を超えないように切り詰めます。
   }
 
-  // ★★★ 実行履歴をRustセンパイに保存してもらう関数！ ★★★
+  // 実行履歴を Rust 側に保存する関数です。
   async function saveRunHistoryToBackend() {
     try {
-      // 実行履歴の最大件数は検索履歴と共通の maxHistoryCount を使うよ
+      // 実行履歴の最大件数は検索履歴と共通の maxHistoryCount を使用します。
       const historyToSave = runHistory.slice(0, maxHistoryCount);
-      await invoke('save_run_history_cmd', { history: historyToSave }); // ★★★ コマンド名を修正！ ★★★
+      await invoke('save_run_history_cmd', { history: historyToSave });
     } catch (error) {
-      console.error('実行履歴の保存に失敗しちゃった… (´；ω；｀)', error);
+      console.error('実行履歴の保存に失敗しました。', error);
     }
   }
 
-  // ★★★ 実行したアイテムを実行履歴に追加する関数！ ★★★
+  // 実行した項目を実行履歴に追加する関数です。
   function addRunHistoryItem(path: string) {
-    if (!path.trim()) { // 空のパスは追加しないよ！
+    if (!path.trim()) { // 空のパスは追加しません。
       return;
     }
-    // 新しいパスを先頭に追加して、重複があれば古い方を消すよ
+    // 新しいパスを先頭に追加し、重複があれば古い方を削除します。
     const newHistory = [path, ...runHistory.filter(h => h !== path)];
-    // 実行履歴の最大件数は検索履歴と共通の maxHistoryCount を使うよ
-    runHistory = newHistory.slice(0, maxHistoryCount); // 最大件数を超えないようにカット！
-    // 履歴に追加したら、非同期で保存！
+    // 実行履歴の最大件数は検索履歴と共通の maxHistoryCount を使用します。
+    runHistory = newHistory.slice(0, maxHistoryCount); // 最大件数を超えないように切り詰めます。
+    // 履歴に追加した後、非同期で保存します。
     saveRunHistoryToBackend();
   }
 
-  // ★★★ パス文字列からファイル名（またはディレクトリ名）だけを取り出すヘルパー関数だよ！ ★★★
+  // パス文字列からファイル名（またはディレクトリ名）だけを取り出す関数です。
   function getBaseName(fullPath: string): string {
     if (!fullPath) return '';
-    // "file:" スキームがあったら取り除くよ！
+    // "file:" スキームがあれば取り除きます。
     const pathWithoutScheme = fullPath.replace(/^file:[/]+/, '');
-    // 最後の / か \ の後ろの部分が名前だね！
+    // 最後の / または \ の後ろの部分が名前です。
     const lastSlashIndex = Math.max(pathWithoutScheme.lastIndexOf('/'), pathWithoutScheme.lastIndexOf('\\'));
-    // もし / も \ もなかったら、パス全体が名前ってことにするね！
+    // / も \ もない場合は、パス全体を名前として扱います。
     return lastSlashIndex === -1 ? pathWithoutScheme : pathWithoutScheme.substring(lastSlashIndex + 1);
   }
 
  /**
-  * 検索キーワードで検索し、結果を表示する
+  * 検索キーワードで検索し、結果を表示します。
   */
 async function handleSearch() {
-  // ★★★ ここから追加 ★★★
   if (isLoadingMore) {
-    console.log('前の検索処理の真っ最中だから、ちょっと待ってね！ (人∀・)ﾀﾉﾑ');
-    return; // 処理を中断するよ！
+    console.log('前の検索処理が実行中のため、処理を中断しました。');
+    return; // 処理を中断します。
   }
-  // ★★★ ここまで追加 ★★★
 
-  // ★★★ 検索が始まったら、実行履歴モードだったら解除する (既存関数修正) ★★★
+  // 検索を開始する際に、実行履歴表示モードを解除します。
   if (isRunHistoryModeActive) {
     isRunHistoryModeActive = false;
-    selectedRunHistoryIndex = -1; // 選択も解除
+    selectedRunHistoryIndex = -1; // 選択も解除します。
   }
 
-  // ★★★ ここからコマンド処理の分岐を追加 ★★★
-  // searchTerm が `/` で始まる場合はコマンドとして処理するよ！
+  // searchTerm が `/` で始まる場合はコマンドとして処理します。
   if (searchTerm.startsWith('/')) {
-    let commandOutputMessage = ''; // コマンド処理の結果メッセージを一時的に保存するおてて！
-    // もしヘルプモードだったら、一旦解除するよ
+    let commandOutputMessage = ''; // コマンド処理の結果メッセージを一時的に保持します。
+    // ヘルプモードの場合は、一旦解除します。
     if (isHelpModeActive) {
       isHelpModeActive = false;
       helpScrollTransformY = 0;
-      // ヘルプモードが終了したので、記憶しておいたウィンドウの高さに戻す
+      // ヘルプモードが終了したため、保持しておいたウィンドウの高さに戻します。
       if (previousWindowHeightBeforeHelp !== undefined && currentWindowWidth !== undefined) {
         try {
           await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeHelp));
-        } catch (e) { console.error("ウィンドウ高さの復元に失敗:", e); }
+        } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
         previousWindowHeightBeforeHelp = undefined;
       }
     }
 
     await processCommand(
       searchTerm,
-      (msg) => { commandOutputMessage = msg; }, // コマンドハンドラからのメッセージはここで受け取るよ
-      { // コマンドハンドラに必要なものをまとめて渡すよ！
+      (msg) => { commandOutputMessage = msg; }, // コマンドハンドラからのメッセージを受け取ります。
+      { // コマンドハンドラに必要な値をまとめて渡します。
         setOpacity: setWindowOpacity,
-        currentOpacity: currentOpacity, // 現在の透明度も渡す！
-        setBackgroundColor: setWindowBackgroundColor, // ← 背景色変更関数を追加！
-        currentBackgroundColor: currentBackgroundColor, // ← 現在の背景色も追加！
-        // ↓ 履歴管理のための情報を渡すよ！
+        currentOpacity: currentOpacity, // 現在の透明度も渡します。
+        setBackgroundColor: setWindowBackgroundColor, // 背景色を変更する関数です。
+        currentBackgroundColor: currentBackgroundColor, // 現在の背景色です。
+        // 履歴管理に必要な情報を渡します。
         searchHistory,
         setSearchHistory: (newHistory: string[]) => { searchHistory = newHistory; },
         saveSearchHistory: saveSearchHistoryToBackend,
-        // ↓ 実行履歴関連のオプションを渡す！ (既存関数修正)
+        // 実行履歴に関するオプションを渡します。
         runHistory,
         setRunHistory: (newHistory: string[]) => { runHistory = newHistory; },
         saveRunHistory: saveRunHistoryToBackend,
-        maxRunHistoryCount: maxHistoryCount, // 実行履歴の最大件数も検索履歴と共通
-        setMaxRunHistoryCount: async (count: number) => { // 最大件数設定関数
-          maxHistoryCount = count; // Svelte側の状態を更新
+        maxRunHistoryCount: maxHistoryCount, // 実行履歴の最大件数も検索履歴と共通です。
+        setMaxRunHistoryCount: async (count: number) => { // 最大件数を設定する関数です。
+          maxHistoryCount = count; // Svelte 側の状態を更新します。
           await saveWindowSettingsToRust({
             maxSearchHistory: maxHistoryCount,
             opacity: currentOpacity / 100,
@@ -296,57 +292,56 @@ async function handleSearch() {
             width: currentWindowWidth, x: currentWindowX, y: currentWindowY, displayLimit
           });
         },
-        executePath: async (path: string) => { // コマンドからパスを実行する関数
-          await invoke('open_path', { path }); // Rustにパス実行を依頼
-          addRunHistoryItem(path); // 実行したら履歴にも追加！
+        executePath: async (path: string) => { // コマンドからパスを実行する関数です。
+          await invoke('open_path', { path }); // Rust 側にパスの実行を依頼します。
+          addRunHistoryItem(path); // 実行したパスを履歴に追加します。
         },
-        setLocale: setI18nLocale, // ← 言語設定関数を渡す！
-        currentLocale: get(i18nLocaleStore), // ← 現在のロケールを渡す！ (getで値を取得)
-        availableLocales: i18nAvailableLocales, // ← 利用可能なロケールリストを渡す！
+        setLocale: setI18nLocale, // 言語設定関数を渡します。
+        currentLocale: get(i18nLocaleStore), // 現在のロケールを渡します（get で値を取得）。
+        availableLocales: i18nAvailableLocales, // 利用可能なロケールのリストを渡します。
       }
     );
 
     if (searchTerm.toLowerCase().startsWith('/help') && commandOutputMessage) {
-      // `/help` コマンドだったら、ヘルプモードをON！
+      // `/help` コマンドの場合は、ヘルプモードを有効にします。
       isHelpModeActive = true;
-      helpContentText = commandOutputMessage; // ヘルプテキストをセット！
-      message = ''; // 通常のメッセージ欄はクリア！
-      visibleItems = []; // 検索結果リストもクリア！
-      totalResultsCountFromRust = 0; // 検索結果もないので0に
-      selectedIndex = -1; // 選択も解除
+      helpContentText = commandOutputMessage; // ヘルプのテキストを設定します。
+      message = ''; // 通常のメッセージ欄をクリアします。
+      visibleItems = []; // 検索結果リストもクリアします。
+      totalResultsCountFromRust = 0; // 検索結果がないため0にします。
+      selectedIndex = -1; // 選択も解除します。
 
-      // ヘルプモード用にウィンドウの高さを設定
-      await tick(); // DOM更新を待ってから要素の高さを取得する
+      // ヘルプモード用にウィンドウの高さを設定します。
+      await tick(); // DOM の更新を待ってから要素の高さを取得します。
       const searchInputEl = searchInput;
       if (searchInputEl && currentWindowWidth !== undefined) {
         try {
           const currentSize = await WebviewWindow.getCurrent().innerSize();
-          previousWindowHeightBeforeHelp = currentSize.height; // 現在の高さを記憶
+          previousWindowHeightBeforeHelp = currentSize.height; // 現在の高さを保持します。
 
-          const searchInputHeight = searchInputEl.offsetHeight || 40; // 検索入力欄の高さ
-          const helpAreaCssHeight = 300; // CSSで指定したヘルプエリアの高さ
-          const verticalPaddingAndMargins = 40; // 上下の余白やマージンなど（適宜調整してね！）
+          const searchInputHeight = searchInputEl.offsetHeight || 40; // 検索入力欄の高さです。
+          const helpAreaCssHeight = 300; // CSS で指定したヘルプエリアの高さです。
+          const verticalPaddingAndMargins = 40; // 上下の余白やマージンなどです。
 
           const targetWindowHeight = searchInputHeight + helpAreaCssHeight + verticalPaddingAndMargins;
 
           await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, Math.round(targetWindowHeight)));
-          // console.log(`ヘルプモード用にウィンドウサイズを ${currentWindowWidth}x${Math.round(targetWindowHeight)} に変更`);
+          // console.log(`ヘルプモード用にウィンドウサイズを ${currentWindowWidth}x${Math.round(targetWindowHeight)} に変更します。`);
         } catch (e) {
-          console.error("ヘルプモード時のウィンドウサイズ変更に失敗:", e);
-          // 失敗した場合でも、記憶した高さはリセットしておく（中途半端な状態を防ぐため）
+          console.error("ヘルプモード時のウィンドウサイズ変更に失敗しました。", e);
+          // 失敗した場合も保持した高さをリセットします（中途半端な状態を防ぐため）。
           previousWindowHeightBeforeHelp = undefined;
         }
       }
     } else if (commandOutputMessage) {
-      // 通常のコマンド（ヘルプ以外）のメッセージは、今まで通り message 変数で表示するよ
+      // 通常のコマンド（ヘルプ以外）のメッセージは message 変数で表示します。
       message = commandOutputMessage;
-      visibleItems = []; // 検索結果リストは空にするね
+      visibleItems = []; // 検索結果リストを空にします。
       totalResultsCountFromRust = 0;
-      selectedIndex = -1; // 選択も解除！
+      selectedIndex = -1; // 選択も解除します。
     }
-    return; // コマンド処理をしたら、検索はしないよ！
+    return; // コマンド処理を行った場合は検索しません。
   }
-  // ★★★ ここまでコマンド処理の分岐を追加 ★★★
   message = '';
   if (searchTerm.trim() === '') {
     visibleItems = [];
@@ -356,15 +351,15 @@ async function handleSearch() {
     return;
   }
   try {
-    // 検索が始まったらヘルプモードは解除するよ
+    // 検索を開始する際にヘルプモードを解除します。
     if (isHelpModeActive) {
       isHelpModeActive = false;
       helpScrollTransformY = 0;
-      // ヘルプモードが終了したので、記憶しておいたウィンドウの高さに戻す
+      // ヘルプモードが終了したため、保持しておいたウィンドウの高さに戻します。
       if (previousWindowHeightBeforeHelp !== undefined && currentWindowWidth !== undefined) {
         try {
           await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeHelp));
-        } catch (e) { console.error("ウィンドウ高さの復元に失敗:", e); }
+        } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
         previousWindowHeightBeforeHelp = undefined;
       }
     }
@@ -377,21 +372,21 @@ async function handleSearch() {
     for (const item of visibleItems) {
       fetchAndSetIconType(item.path);
     }
-    // ★★★ 検索が成功したら、履歴に追加して保存するよ！ ★★★
+    // 検索が成功した場合、履歴に追加して保存します。
     if (searchTerm.trim() && !searchTerm.startsWith('/')) {
       addSearchTermToHistory(searchTerm.trim());
-      await saveSearchHistoryToBackend(); // 非同期で保存！
+      await saveSearchHistoryToBackend(); // 非同期で保存します。
     }
     // selectedIndex = visibleItems.length > 0 ? 0 : -1; 
-    // ↑ 検索直後は、ユーザーが明示的に選択するまで selectedIndex は -1 (入力欄) のままにしたいので、ここでは設定しないよ！
+    // 検索直後は、ユーザーが明示的に選択するまで selectedIndex を -1（入力欄）のままにするため、ここでは設定しません。
     if (totalResultsCountFromRust === 0) {
-      message = `「${searchTerm}」は見つからなかったよ… (´・ω・｀)`;
+      message = `「${searchTerm}」は見つからなかったようです。`;
     }
   } catch (error) {
-    console.error('Search failed:', error);
-    let userFriendlyMessage = `検索中にエラーが起きちゃったみたい… (´；ω；｀)\nもう一度試してみてね。`;
+    console.error('検索に失敗しました。', error);
+    let userFriendlyMessage = `検索中にエラーが発生しました。\nもう一度お試しください。`;
     if (String(error).includes('invalid type: map, expected a sequence')) {
-      userFriendlyMessage = `検索結果のデータの形がちょっとおかしかったみたいで、うまく表示できなかったの… (｡>﹏<｡)\nもしかしたら、1件だけ見つかったときにこの問題が起きるのかも？\nもし何度も起きるようなら、アプリの開発者さんにこのことを伝えてみてね！`;
+      userFriendlyMessage = `検索結果のデータ形式が正しくないため、表示できませんでした。\n1件のみ見つかった場合に発生することがあります。\n繰り返し発生する場合は、アプリの開発者にお問い合わせください。`;
     }
     message = userFriendlyMessage;
     visibleItems = [];
@@ -401,30 +396,30 @@ async function handleSearch() {
   } finally {
     isLoadingMore = false;
   }
-  // 検索結果の数に応じてオーバーフローメッセージを更新
+  // 検索結果の数に応じてオーバーフローメッセージを更新します。
   if (displayLimit !== -1 && totalResultsCountFromRust > displayLimit) {
-    overflowMessageText = `他にも ${totalResultsCountFromRust - displayLimit} 件あるよ！ もっと絞り込んでね！ (ゝ∀･)⌒☆`;
+    overflowMessageText = `他に ${totalResultsCountFromRust - displayLimit} 件あります。さらに絞り込んでください。`;
   } else {
     overflowMessageText = '';
   }
-  // スクロール位置もリセット
+  // スクロール位置もリセットします。
   const listContainer = document.querySelector('.results-list-scroll-container');
   if (listContainer) listContainer.scrollTop = 0;
 
-  // 検索が終わったら、selectedIndex を -1 に戻して、
-  // 「入力欄にフォーカスがあるよ」って状態をはっきりさせるね！
-  // これで、もう一度Enterキーを押したときに、意図せずアイテムが実行されちゃうのを防げるはず！ (๑•̀ㅂ•́)و✧
+  // 検索が終了したら selectedIndex を -1 に戻し、
+  // 入力欄にフォーカスがある状態を明示します。
+  // これにより、再度 Enter キーを押した際に項目が意図せず実行されるのを防ぎます。
   selectedIndex = -1;
-  currentHistoryIndex = -1; // 履歴選択もリセット！
-  userInputBeforeHistoryBrowse = null; // 履歴閲覧前の入力もリセット！
-  if (searchInput) { // searchInput がちゃんとあれば…
-    await tick();    // DOMの更新をちょっと待ってから…
-    searchInput.focus(); // 入力欄にキュピーン！とフォーカスを戻すよ！
+  currentHistoryIndex = -1; // 履歴の選択もリセットします。
+  userInputBeforeHistoryBrowse = null; // 履歴閲覧前の入力もリセットします。
+  if (searchInput) { // searchInput が存在する場合
+    await tick();    // DOM の更新を待ちます。
+    searchInput.focus(); // 入力欄にフォーカスを戻します。
   }
 }
 
 /**
- * 指定範囲のアイテムを取得して表示する
+ * 指定範囲の項目を取得して表示します。
  */
 async function fetchItems(startIndex: number, count: number) {
   if (isLoadingMore) return;
@@ -440,60 +435,60 @@ async function fetchItems(startIndex: number, count: number) {
     }
     totalResultsCountFromRust = slice.total_count;
   } catch (error) {
-    console.error('アイテムの読み込みに失敗しちゃった… (´；ω；｀)', error);
+    console.error('項目の読み込みに失敗しました。', error);
   } finally {
     isLoadingMore = false;
   }
 }
 
 /**
- * アイコンタイプを取得してvisibleItemsにセットする
+ * アイコンタイプを取得して visibleItems に設定します。
  */
 async function fetchAndSetIconType(itemPath: string) {
   const itemIndex = visibleItems.findIndex(i => i.path === itemPath);
 
   if (itemIndex === -1 || visibleItems[itemIndex].iconType !== undefined) {
-    // アイテムが見つからないか、アイコンが既に取得/設定済みの場合は何もしないよ
+    // 項目が見つからない、またはアイコンが既に取得・設定済みの場合は何もしません。
     return;
   }
 
   try {
     const type = await getIconType(itemPath);
-    const newVisibleItems = [...visibleItems]; // Svelteのリアクティビティのために新しい配列を作るよ
+    const newVisibleItems = [...visibleItems]; // Svelte のリアクティビティのために新しい配列を作成します。
     const itemToUpdate = newVisibleItems[itemIndex];
 
     if (type === 'file' || type === 'folder') {
       itemToUpdate.iconType = type;
     } else {
-      itemToUpdate.iconType = null; // fileでもfolderでもなければnullにするね
+      itemToUpdate.iconType = null; // file でも folder でもない場合は null にします。
     }
     visibleItems = newVisibleItems;
   } catch (error) {
-    console.warn(`アイコンタイプの取得に失敗 (path: ${itemPath}):`, error);
-    // エラー時もiconTypeをnullにして、再取得ループを防ぐようにするよ
+    console.warn(`アイコンタイプの取得に失敗しました (path: ${itemPath}):`, error);
+    // エラー時も iconType を null にし、再取得のループを防ぎます。
     try {
       const newVisibleItemsOnError = [...visibleItems];
-      if (newVisibleItemsOnError[itemIndex]) { //念のため、まだアイテムが存在するか確認
+      if (newVisibleItemsOnError[itemIndex]) { // 念のため、項目が存在するか確認します。
         newVisibleItemsOnError[itemIndex].iconType = null;
         visibleItems = newVisibleItemsOnError;
       }
     } catch (e) {
-      // 万が一 newVisibleItemsOnError[itemIndex] でエラーが出ても握りつぶす (ほぼありえないけど念のため)
-      console.error('アイコンタイプ設定中の予期せぬエラー:', e);
+      // newVisibleItemsOnError[itemIndex] でエラーが発生しても無視します（ほぼ発生しませんが念のため）。
+      console.error('アイコンタイプの設定中に予期せぬエラーが発生しました。', e);
     }
   }
 }
 
-// --- ウィンドウ設定の初期化・保存・読込はwindowLogic.tsの関数を使う形に整理済み ---
+// ウィンドウ設定の初期化・保存・読み込みは windowLogic.ts の関数を使用します。
 
-  // listVisibleHeight が変わったら、一度に描画するアイテム数を再計算！
+  // listVisibleHeight が変化した場合、一度に描画する項目数を再計算します。
   $: if (listVisibleHeight > 0 && itemHeight > 0) {
     itemsToRenderInView = Math.ceil(listVisibleHeight / itemHeight);
-    // console.log(`リスト表示高さ: ${listVisibleHeight}px, 1アイテム高さ: ${itemHeight}px => 描画アイテム数: ${itemsToRenderInView}`);
-    // 必要ならここで最初のアイテム群を再取得してもいいかも？
+    // console.log(`リスト表示高さ: ${listVisibleHeight}px, 1項目の高さ: ${itemHeight}px => 描画項目数: ${itemsToRenderInView}`);
+    // 必要に応じて最初の項目群を再取得する場合は、ここに処理を追加します。
   }
 
-  // ensureSelectedItemVisibleAndFocused に渡す共通の引数をまとめるヘルパーだよ！
+  // ensureSelectedItemVisibleAndFocused に渡す共通の引数をまとめます。
   const getBaseFocusArgs = () => ({
     visibleStartIndex,
     visibleItems,
@@ -502,120 +497,117 @@ async function fetchAndSetIconType(itemPath: string) {
     fetchItems,
     setSelectedIndex: (idx: number) => { selectedIndex = idx; },
     tickFn: tick,
-    isTriggeredByKeyEvent: true, // キーイベント起因であることは固定だね！
-    resetKeyEventFlag: true,    // フォーカスフラグのリセットもお願いするよ！
+    isTriggeredByKeyEvent: true, // キーイベントが原因であることは固定です。
+    resetKeyEventFlag: true,    // フォーカスフラグもリセットします。
     RENDER_BUFFER_ITEMS,
     INITIAL_ITEMS_TO_LOAD,
     FOCUS_RETRY_LIMIT,
     itemHeight,
     setJustFocusedByKeyEvent: (v: boolean) => { justFocusedByKeyEvent = v; },
-    resultsContainerElement: resultsListScrollContainerElement // ★★★ スクロールコンテナ要素を渡す！ ★★★
+    resultsContainerElement: resultsListScrollContainerElement // スクロールコンテナの要素を渡します。
   });
 
-  // 新しいインデックスに選択を移して、フォーカスと表示を調整するヘルパーだよ！
+  // 新しいインデックスに選択を移し、フォーカスと表示を調整します。
   async function navigateAndFocus(newIndex: number) {
     selectedIndex = newIndex;
-    justFocusedByKeyEvent = true; // キーでフォーカスしたよ！ってフラグを立てる！
+    justFocusedByKeyEvent = true; // キー操作でフォーカスしたことを示すフラグを立てます。
     await ensureSelectedItemVisibleAndFocused({
       ...getBaseFocusArgs(),
-      selectedIndex: selectedIndex, // 現在のselectedIndexを渡すよ
-      justFocusedByKeyEvent: justFocusedByKeyEvent, // 現在のフラグの状態を渡すよ
+      selectedIndex: selectedIndex, // 現在の selectedIndex を渡します。
+      justFocusedByKeyEvent: justFocusedByKeyEvent, // 現在のフラグの状態を渡します。
     });
-    // ensureSelectedItemVisibleAndFocused の中で resetKeyEventFlag が true だから、
-    // justFocusedByKeyEvent は false になってるはず！ ( *´艸｀)
-    await tick(); // ★★★ ダメ元で、DOM更新を待ってみる！ ★★★
+    // ensureSelectedItemVisibleAndFocused 内で resetKeyEventFlag が true のため、
+    // justFocusedByKeyEvent は false になります。
+    await tick(); // DOM の更新を待ちます。
   }
 
-  // ★★★ 実行履歴アイテムを実行してモードを終了するヘルパー関数 (handleKeydownから移動してきたよ！) ★★★
+  // 実行履歴の項目を実行してモードを終了する関数です。
   async function executeAndExitRunHistoryMode(itemPath: string) {
-    await executeResult({ path: itemPath, name: itemPath, iconType: null }); // アイテムを実行！
-    // isRunHistoryModeActive = false;   // ← これをコメントアウト！実行履歴モードは維持するよ！
-    selectedRunHistoryIndex = -1;   // 実行履歴の選択は解除しておくね！
+    await executeResult({ path: itemPath, name: itemPath, iconType: null }); // 項目を実行します。
+    // isRunHistoryModeActive = false;   // 実行履歴モードは維持するため、無効化しています。
+    selectedRunHistoryIndex = -1;   // 実行履歴の選択を解除します。
 
     if (searchInput) {
-      await tick(); // DOM更新や状態変更の反映を待つ
-      searchInput.focus(); // 検索入力欄にフォーカスを戻す
+      await tick(); // DOM の更新や状態変更の反映を待ちます。
+      searchInput.focus(); // 検索入力欄にフォーカスを戻します。
     }
   }
 
 
 
   async function handleKeydown(event: KeyboardEvent) {
-    // ★★★ Shift + ↓/↑ で実行履歴モードを操作する処理をここに追加！ ★★★
-    // (入力欄にフォーカスがあるときだけ反応するようにするね！)
+    // Shift + ↓/↑ で実行履歴モードを操作します。
+    // (入力欄にフォーカスがある場合のみ反応します。)
     if (document.activeElement === searchInput) {
-      // Shift + ArrowDown/ArrowUp は実行履歴モードの開始/ナビゲーションなので、
-      // 他のモード別ハンドラより先に処理する
+      // Shift + ArrowDown/ArrowUp は実行履歴モードの開始とナビゲーションに使用するため、
+      // 他のモード別ハンドラより先に処理します。
       if (event.shiftKey && event.key === 'ArrowDown') {
-        event.preventDefault(); // デフォルトのスクロールとかを防ぐよ！
+        event.preventDefault(); // 既定のスクロールを防ぎます。
         if (!isRunHistoryModeActive && runHistory.length > 0) {
-          // 実行履歴モードに入る
-          // ★★★ ここから修正！ ★★★
-          // 実行履歴モードに入る前に、"起動時の"ウィンドウの高さを記憶しておくよ！
+          // 実行履歴モードに入ります。
+          // 実行履歴モードに入る前に、起動時のウィンドウの高さを保持します。
           if (initialWindowHeight !== undefined) {
             previousWindowHeightBeforeRunHistory = initialWindowHeight;
           } else {
-            // もし initialWindowHeight がまだ設定されてなかったら（ほぼあり得ないけど念のため）、
-            // 現在のウィンドウの高さをフォールバックとして使うね！
+            // initialWindowHeight がまだ設定されていない場合（ほぼありませんが念のため）、
+            // 現在のウィンドウの高さをフォールバックとして使用します。
             try {
               const currentSize = await WebviewWindow.getCurrent().innerSize();
               previousWindowHeightBeforeRunHistory = currentSize.height;
-            } catch (e) { console.error("実行履歴モード開始前のウィンドウ高さ取得に失敗(フォールバック):", e); }
+            } catch (e) { console.error("実行履歴モード開始前のウィンドウ高さの取得に失敗しました（フォールバック）。", e); }
           }
-          // ★★★ ここまで修正！ ★★★
-          // 実行履歴表示モードをON！
-          selectedRunHistoryIndex = 0; // 最初のアイテムを選択状態にするよ！
-          // ヘルプモードだったら解除 (ウィンドウ高さも戻すよ)
+          // 実行履歴表示モードを有効にします。
+          selectedRunHistoryIndex = 0; // 最初の項目を選択状態にします。
+          // ヘルプモードの場合は解除し、ウィンドウの高さも戻します。
           if (isHelpModeActive) {
             isHelpModeActive = false;
             helpScrollTransformY = 0;
             if (previousWindowHeightBeforeHelp !== undefined && currentWindowWidth !== undefined) {
               try {
                 await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeHelp));
-              } catch (e) { console.error("ウィンドウ高さの復元に失敗:", e); }
+              } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
               previousWindowHeightBeforeHelp = undefined;
             }
           }
-          isRunHistoryModeActive = true; // 状態変更は他の表示クリア後の方が良いかも
-          // 実行履歴モードに入るときは、他の表示をクリア
+          isRunHistoryModeActive = true; // 他の表示をクリアした後に状態を変更します。
+          // 実行履歴モードに入るときは、他の表示をクリアします。
           message = '';
           visibleItems = [];
           totalResultsCountFromRust = 0;
-          selectedIndex = -1; // 通常の検索結果の選択も解除
+          selectedIndex = -1; // 通常の検索結果の選択も解除します。
         } else if (isRunHistoryModeActive && runHistory.length > 0) {
-          // 実行履歴表示モード中なら、選択を下に移動 (Shift + ↓ でも移動できるように)
+          // 実行履歴表示モード中は、選択を下に移動します（Shift + ↓ でも移動できます）。
           selectedRunHistoryIndex = Math.min(runHistory.length - 1, selectedRunHistoryIndex + 1);
         }
-        return; // Shift + ↓ の処理はここまで！
+        return; // Shift + ↓ の処理はここまでです。
       } else if (event.shiftKey && event.key === 'ArrowUp') {
-        event.preventDefault(); // デフォルトのスクロールとかを防ぐよ！
+        event.preventDefault(); // 既定のスクロールを防ぎます。
         if (isRunHistoryModeActive && selectedRunHistoryIndex > 0) {
-          // 実行履歴表示モード中なら、選択を上に移動 (Shift + ↑ でも移動できるように)
+          // 実行履歴表示モード中は、選択を上に移動します（Shift + ↑ でも移動できます）。
           selectedRunHistoryIndex = Math.max(0, selectedRunHistoryIndex - 1);
         } else if (isRunHistoryModeActive && selectedRunHistoryIndex === 0) {
-          // 実行履歴表示モード中、かつ最初のアイテム選択中に Shift+↑ ならモード解除
+          // 実行履歴表示モード中に最初の項目を選択している状態で Shift+↑ が押された場合はモードを解除します。
           isRunHistoryModeActive = false;
-          selectedRunHistoryIndex = -1; // 実行履歴の選択は解除するよ
-          // モード解除時にウィンドウの高さを元に戻す
+          selectedRunHistoryIndex = -1; // 実行履歴の選択を解除します。
+          // モード解除時にウィンドウの高さを元に戻します。
           if (previousWindowHeightBeforeRunHistory !== undefined && currentWindowWidth !== undefined) {
             try {
               await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeRunHistory));
-            } catch (e) { console.error("ウィンドウ高さの復元に失敗:", e); }
+            } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
             previousWindowHeightBeforeHelp = undefined;
           }
-          await tick(); // DOM更新や他のリアクティブな処理を待つ
+          await tick(); // DOM の更新やリアクティブな処理を待ちます。
 
-          // モード解除時は検索入力欄にフォーカスを戻すのが親切かも
+          // モード解除時は検索入力欄にフォーカスを戻します。
           searchInput?.focus();
         }
-        return; // Shift + ↑ の処理はここまで！
+        return; // Shift + ↑ の処理はここまでです。
       }
     }
-    // ★★★ ここまで Shift + ↓/↑ の処理 ★★★
 
 
 
-    // もし実行履歴モードがアクティブだったら、そっちのキー操作を優先するよ！
+    // 実行履歴モードが有効な場合は、そのキー操作を優先します。
     if (isRunHistoryModeActive) {
       if (document.activeElement !== searchInput) return;
       await handleRunHistoryModeKeydown(event, {
@@ -627,16 +619,16 @@ async function fetchAndSetIconType(itemPath: string) {
           isRunHistoryModeActive = val;
           if (!val && previousWindowHeightBeforeRunHistory !== undefined && currentWindowWidth !== undefined) {
             WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeRunHistory))
-              .catch(e => console.error("ウィンドウ高さの復元に失敗:", e))
+              .catch(e => console.error("ウィンドウの高さの復元に失敗しました。", e))
               .finally(() => previousWindowHeightBeforeRunHistory = undefined);
           }
         },
         focusSearchInput: () => searchInput?.focus(),
       });
-      return; // 実行履歴モードでのキー操作が完了したら、他の処理はしないよ！
+      return; // 実行履歴モードでのキー操作が完了した場合は、他の処理を行いません。
     }
 
-    // ★★★ ヘルプモード中のキー操作をここに追加！ ★★★
+    // ヘルプモード中のキー操作を処理します。
     if (isHelpModeActive) {
       await handleHelpModeKeydown(event, {
         helpScrollTransformY,
@@ -651,27 +643,26 @@ async function fetchAndSetIconType(itemPath: string) {
           if (previousWindowHeightBeforeHelp !== undefined && currentWindowWidth !== undefined) {
             try {
               await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeHelp));
-            } catch (e) { console.error("ウィンドウ高さの復元に失敗:", e); }
+            } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
             previousWindowHeightBeforeHelp = undefined;
           }
         },
         setSelectedIndex: (idx) => selectedIndex = idx,
       });
-      // handleHelpModeKeydown内でreturnされなかった場合（文字入力でモード解除など）は、
-      // 後続の通常検索キー処理に進むことがあるので、ここではreturnしない。
-      // ただし、ヘルプモード専用のキー操作（矢印、Esc）の場合はハンドラ内でstopPropagationされる想定。
-      if (event.defaultPrevented || !isHelpModeActive) { // イベントが処理されたか、モードが解除されたら
-         // defaultPrevented は stopPropagation とは違うので注意。
-         // HelpModeKeydown内で、専用キーはstopPropagation()も呼ぶべき。
-         // ここでは、モードが解除されたら次に進む、という意図。
+      // handleHelpModeKeydown 内で return されなかった場合は、
+      // 後続の通常検索キー処理に進むことがあるため、ここでは return しません。
+      // ヘルプモード専用のキー操作（矢印、Esc）はハンドラ内で stopPropagation されます。
+      if (event.defaultPrevented || !isHelpModeActive) { // イベントが処理された、またはモードが解除された場合
+         // defaultPrevented は stopPropagation とは異なります。
+         // ここでは、モードが解除された場合に後続の処理へ進みます。
       } else {
-        return; // ヘルプモード継続中ならここで終了
+        return; // ヘルプモードが継続している場合はここで終了します。
       }
     }
 
-    // ★★★ Ctrl+↑/↓ で検索履歴を操作する処理を追加！ ★★★
+    // Ctrl+↑/↓ で検索履歴を操作します。
     if (event.ctrlKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && document.activeElement === searchInput) {
-      event.preventDefault(); // デフォルトの挙動（ページのスクロールとか）を止めるよ！
+      event.preventDefault(); // 既定の動作（ページのスクロールなど）を止めます。
       await handleSearchHistoryBrowseKeydown(event, {
         searchHistory,
         currentHistoryIndex,
@@ -686,23 +677,21 @@ async function fetchAndSetIconType(itemPath: string) {
           }
         }
       });
-      return; // 履歴操作をしたら、他のキー処理はしないよ！
+      return; // 履歴を操作した場合は、他のキー処理を行いません。
     }
 
-    // Ctrlキーが押されてない、かつ、何かしらの文字入力があったら、履歴選択モードを解除するよ！
-    // (ただし、矢印キーやEnter、Tabなどのナビゲーション系キーは除く)
+    // Ctrl キーが押されておらず、文字入力があった場合は履歴選択モードを解除します。
+    // (ただし、矢印キーや Enter、Tab などのナビゲーション系キーは除外します)
     if (!event.ctrlKey && !event.altKey && !event.metaKey && currentHistoryIndex !== -1) {
       if (event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete') {
-        // ユーザーが新しい入力を始めたとみなす
+        // ユーザーが新しい入力を開始したとみなします。
         currentHistoryIndex = -1;
-        // userInputBeforeHistoryBrowse は、ユーザーが履歴選択をやめて自由入力を再開した時点で
-        // もう不要なので null に戻してもいいかも。あるいは、Escキーで戻せるようにするとか？
-        // 今回はシンプルに、入力再開で履歴モード解除のみ。
+        // userInputBeforeHistoryBrowse は、履歴選択を終了して自由入力を再開した時点で不要になります。
+        // ここでは入力の再開による履歴モードの解除のみを行います。
       }
     }
-    // ★★★ ここまで追加 ★★★
 
-    // 上記のどのモードにも当てはまらない場合は、通常の検索関連のキー操作
+    // 上記のどのモードにも当てはまらない場合は、通常の検索関連のキー操作を行います。
     await handleNormalSearchKeydown({
       event,
       itemCount,
@@ -732,81 +721,81 @@ async function fetchAndSetIconType(itemPath: string) {
     });
   }
 
-  // ファイルやフォルダを実行する処理（Windows用: startコマンドで開く）
+  // ファイルやフォルダを実行する処理です（Windows 用: start コマンドで開きます）。
   async function executeResult(result: SearchResult) {
     if (!result) return;
-    // ファイルパスを取得
+    // ファイルパスを取得します。
     const path = result.path;
     try {
-      // Tauri経由でOSのコマンドを実行する（invokeでRust側に投げるのが安全！）
+      // Tauri 経由で OS のコマンドを実行します（invoke で Rust 側に渡します）。
       await invoke('open_path', { path });
-        console.log('ファイル/フォルダを開いたよ！', path);
-        // ★★★ 実行したパスを実行履歴に追加！ ★★★
+        console.log('ファイル/フォルダを開きました。', path);
+        // 実行したパスを実行履歴に追加します。
         addRunHistoryItem(path);
     } catch (err) {
-        console.error('ファイル/フォルダの実行に失敗しちゃった…', err);
+        console.error('ファイル/フォルダの実行に失敗しました。', err);
     }
   }
 
-  // ページがぴょこって表示されたら、キー入力の準備をするよ！
+  // ページが表示されたら、キー入力の準備を行います。
   onMount(() => {
     let unlistenResizedFn: (() => void) | undefined;
     let unlistenMovedFn: (() => void) | undefined;
     let unlistenToggleWindowFn: (() => void) | undefined;
 
-    // windowLogicの関数で状態を更新するためのコールバック
+    // windowLogic の関数で状態を更新するためのコールバックです。
     const setState = (key: string, value: any) => {
       if (key === 'currentWindowWidth') currentWindowWidth = value;
       if (key === 'currentWindowX') currentWindowX = value;
       if (key === 'currentWindowY') currentWindowY = value;
-      if (key === 'currentOpacity') currentOpacity = value; // 0-100で受け取る
-      if (key === 'currentBackgroundColor') currentBackgroundColor = value; // 背景色も受け取る！
-      if (key === 'maxHistoryCount') maxHistoryCount = value; // ★★★ 履歴の最大件数も受け取る！ ★★★
+      if (key === 'currentOpacity') currentOpacity = value; // 0～100 で受け取ります。
+      if (key === 'currentBackgroundColor') currentBackgroundColor = value; // 背景色も受け取ります。
+      if (key === 'maxHistoryCount') maxHistoryCount = value; // 履歴の最大件数も受け取ります。
       if (key === 'displayLimit') displayLimit = value;
     };
 
-    // 設定を読み込んで反映
+    // 設定を読み込んで反映します。
     loadWindowSettings()
       .then(async settings => {
-        console.log('やったー！設定が届いたよ！ ☆:.｡. o(≧▽≦)o .｡.☆', settings);
+        console.log('設定を読み込みました。', settings);
         await applyInitialSettings(settings, setState);
         initialSettingsError = null;
       })
       .catch(async err => {
-        console.error('うにゃ～ん、設定読み込みでエラーだって… (´；ω；｀)', err);
+        console.error('設定の読み込みに失敗しました。', err);
         initialSettingsError = String(err);
-        // エラー時もデフォルト値で初期化
+        // エラー時も既定値で初期化します。
         await applyInitialSettings({ width: DEFAULT_WINDOW_WIDTH, opacity: DEFAULT_WINDOW_OPACITY, displayLimit, backgroundColor: DEFAULT_WINDOW_BACKGROUND_COLOR, maxSearchHistory: DEFAULT_MAX_HISTORY_COUNT }, setState);
       })
       .finally(async () => {
         settingsApplied = true;
         const currentAppWindow = WebviewWindow.getCurrent();
         await currentAppWindow.show().then(() => {
-          // ★★★ ウィンドウが表示されたら、最初の高さを記憶しておくよ！ ★★★
+          // ウィンドウが表示されたら、最初の高さを保持します。
           currentAppWindow.innerSize().then(size => {
-            if (initialWindowHeight === undefined) { // まだ設定されてなければ
+            if (initialWindowHeight === undefined) { // まだ設定されていない場合
               initialWindowHeight = size.height;
             }
-          }).catch(e => console.error("初期ウィンドウ高さの取得に失敗:", e));
+          }).catch(e => console.error("初期ウィンドウの高さの取得に失敗しました。", e));
           currentAppWindow.isVisible().then(visible => {});
           currentAppWindow.setFocus();
         }).catch(() => {});
       });
     
-    // ★★★ 検索履歴と実行履歴を読み込むよ！ (ステップ1) ★★★
-    invoke<string[]>('load_search_history_cmd') // ★★★ コマンド名を修正！ ★★★
+    // 検索履歴と実行履歴を読み込みます。
+    invoke<string[]>('load_search_history_cmd')
       .then(history => {
         searchHistory = history;
-        console.log(`検索履歴を ${history.length} 件読み込んだよ！ (o^∀^o)`);
+        console.log(`検索履歴を ${history.length} 件読み込みました。`);
       })
-      .catch(err => console.error('検索履歴の読み込みに失敗しちゃった… (´；ω；｀)', err));
+      .catch(err => console.error('検索履歴の読み込みに失敗しました。', err));
 
-    invoke<string[]>('load_run_history_cmd') // ★★★ コマンド名を修正！ ★★★
+    invoke<string[]>('load_run_history_cmd')
       .then(history => {
         runHistory = history;
-        console.log(`実行履歴を ${history.length} 件読み込んだよ！ (๑•̀ㅂ•́)و✧`);
+        console.log(`実行履歴を ${history.length} 件読み込みました。`);
       })
-      .catch(err => console.error('実行履歴の読み込みに失敗しちゃった… (´；ω；｀)', err));
+      .catch(err => console.error('実行履歴の読み込みに失敗しました。', err));
 
     const currentAppWindow = WebviewWindow.getCurrent();
     currentAppWindow.outerPosition().then(pos => {
@@ -814,19 +803,19 @@ async function fetchAndSetIconType(itemPath: string) {
     });
     currentAppWindow.innerSize().then(size => {
       // console.log('Initial window inner size:', size);
-      // ★★★ onMountの最初の方でも高さを記憶しようとしてみるよ！ ★★★
-      if (initialWindowHeight === undefined) { // まだ設定されてなければ
+      // onMount の初期処理でも高さを保持します。
+      if (initialWindowHeight === undefined) { // まだ設定されていない場合
         initialWindowHeight = size.height;
       }
     });
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
       if (event.target !== searchInput && event.key.length === 1
           && !event.ctrlKey && !event.altKey && !event.metaKey) {
-        // グローバルなキー入力で検索欄にフォーカスが移るときは、履歴選択状態を解除
+        // グローバルなキー入力で検索欄にフォーカスが移る場合は、履歴選択状態を解除します。
         currentHistoryIndex = -1;
         userInputBeforeHistoryBrowse = null;
 
-        searchInput.focus(); // 検索欄に注目！(๑•̀ㅁ•́๑)✧
+        searchInput.focus(); // 検索欄にフォーカスを当てます。
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
@@ -838,22 +827,22 @@ async function fetchAndSetIconType(itemPath: string) {
     };
     window.addEventListener('mousedown', handleMouseDown);
 
-    // Ctrl + ホイールで透明度を変える魔法だよ！ (∩^o^)⊃━☆ﾟ.*･｡
+    // Ctrl + ホイールで透明度を変更します。
     const handleWheel = async (event: WheelEvent) => {
       if (event.ctrlKey) {
         event.preventDefault();
-        const deltaY = event.deltaY > 0 ? -5 : 5; // 5%ずつ変更
+        const deltaY = event.deltaY > 0 ? -5 : 5; // 5% ずつ変更します。
         let newOpacityValue = Math.max(0, Math.min(100, currentOpacity + deltaY));
-        newOpacityValue = Math.round(newOpacityValue / 5) * 5; // 5の倍数に丸める (0, 5, 10 ... 100)
-        if (newOpacityValue === 0) newOpacityValue = 1; // 完全に透明は避けたいので最低1%
-        await setWindowOpacity(newOpacityValue); // 0-100の値を渡す
+        newOpacityValue = Math.round(newOpacityValue / 5) * 5; // 5 の倍数に丸めます (0, 5, 10 ... 100)
+        if (newOpacityValue === 0) newOpacityValue = 1; // 完全に透明にならないよう最低 1% とします。
+        await setWindowOpacity(newOpacityValue); // 0～100 の値を渡します。
       }
     };
     window.addEventListener('wheel', handleWheel, { passive: false });
 
     currentAppWindow.onResized(async ({ payload: size }) => {
       currentWindowWidth = size.width;
-      // 透明度は currentOpacity (0-100) を 100で割って0.0-1.0にして保存
+      // 透明度は currentOpacity (0～100) を 100 で割り、0.0～1.0 にして保存します。
       await saveWindowSettingsToRust({ width: currentWindowWidth, x: currentWindowX, y: currentWindowY, opacity: currentOpacity / 100, displayLimit, backgroundColor: currentBackgroundColor, maxSearchHistory: maxHistoryCount });
     }).then(unlistener => {
       unlistenResizedFn = unlistener;
@@ -867,51 +856,51 @@ async function fetchAndSetIconType(itemPath: string) {
       unlistenMovedFn = unlistener;
     });
 
-    // --- ホットキーイベントのリスナーを登録！ ---
-    // Rust側から 'toggle-window' イベントが来たら、ウィンドウの表示/非表示を切り替えるよ！
+    // ホットキーイベントのリスナーを登録します。
+    // Rust 側から 'toggle-window' イベントを受信したら、ウィンドウの表示/非表示を切り替えます。
     listen<null>('toggle-window', async () => {
-      console.log('ホットキーイベント "toggle-window" を受信したよ！');
+      console.log('ホットキーイベント "toggle-window" を受信しました。');
       const currentAppWindow = WebviewWindow.getCurrent();
       const isVisible = await currentAppWindow.isVisible();
       const isFocused = await currentAppWindow.isFocused();
 
       if (isVisible && isFocused) {
-        // 表示されてて、かつフォーカスもされてたら非表示にするよ！
+        // 表示されており、かつフォーカスもされている場合は非表示にします。
         await currentAppWindow.hide();
       } else if (isVisible && !isFocused) {
-        // 表示はされてるけど、フォーカスが外れてたらフォーカスを当てるね！
+        // 表示はされているものの、フォーカスが外れている場合はフォーカスを当てます。
         await currentAppWindow.setFocus();
         if (searchInput) {
-          currentHistoryIndex = -1; // フォーカス時に履歴選択解除
+          currentHistoryIndex = -1; // フォーカス時に履歴選択を解除します。
           userInputBeforeHistoryBrowse = null;
-          searchInput.focus(); // 検索欄にもフォーカス！ (๑•̀ㅂ•́)و✧
+          searchInput.focus(); // 検索欄にもフォーカスを当てます。
         }
       } else {
-        // 非表示だったら、表示してフォーカスするよ！
+        // 非表示の場合は、表示してフォーカスを当てます。
         await currentAppWindow.show();
-        await currentAppWindow.setFocus(); // 表示したらフォーカスも当てる！
-        currentHistoryIndex = -1; // フォーカス時に履歴選択解除
+        await currentAppWindow.setFocus(); // 表示したらフォーカスも当てます。
+        currentHistoryIndex = -1; // フォーカス時に履歴選択を解除します。
         userInputBeforeHistoryBrowse = null;
         if (searchInput) {
-          searchInput.focus(); // 検索欄にもフォーカス！ (๑•̀ㅂ•́)و✧
+          searchInput.focus(); // 検索欄にもフォーカスを当てます。
         }
       }
     }).then(unlistener => {
-      unlistenToggleWindowFn = unlistener; // 解除関数を保存！
+      unlistenToggleWindowFn = unlistener; // 解除関数を保存します。
     });
 
-    return () => { // コンポーネントが消えるときに、イベントリスナーもちゃんとお片付け！偉い！ (<em>´ω｀</em>)
+    return () => { // コンポーネントが破棄される際にイベントリスナーを解除します。
       window.removeEventListener('keydown', handleGlobalKeyDown);
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('wheel', handleWheel);
       if (unlistenResizedFn) unlistenResizedFn();
       if (unlistenMovedFn) unlistenMovedFn();
-      if (unlistenToggleWindowFn) unlistenToggleWindowFn(); // ← 忘れずにお片付け！
+      if (unlistenToggleWindowFn) unlistenToggleWindowFn(); // 忘れずに解除します。
     };
   });
 
-  // --- 高さ調整のリアクティブブロック ---
-  $: if (!isHelpModeActive) { // ★★★ ヘルプモードじゃない時だけ、ウィンドウとリストの高さ調整を実行するよ！ ★★★
+  // 高さ調整のリアクティブブロックです。
+  $: if (!isHelpModeActive) { // ヘルプモード以外の場合に、ウィンドウとリストの高さを調整します。
     calcListAndWindowHeight({
       message,
       itemCount,
@@ -924,57 +913,57 @@ async function fetchAndSetIconType(itemPath: string) {
     });
   }
 
-  // ★★★ メッセージエリア（ヘルプや実行履歴表示用）の高さに合わせてウィンドウ高さを調整する関数！ (新規追加) ★★★
+  // メッセージエリア（ヘルプや実行履歴表示用）の高さに合わせてウィンドウの高さを調整する関数です。
   async function adjustWindowHeightForMessageArea(messageAreaEl: HTMLElement | null) {
     if (!messageAreaEl || currentWindowWidth === undefined) return;
 
-    await tick(); // DOM更新を待つ
+    await tick(); // DOM の更新を待ちます。
 
     const searchInputEl = searchInput;
     if (!searchInputEl) return;
 
     try {
-      const searchInputHeight = searchInputEl.offsetHeight || 40; // 検索入力欄の高さ
-      const messageAreaActualHeight = messageAreaEl.offsetHeight; // メッセージエリアの実際の高さ
-      const verticalPaddingAndMargins = 40; // 上下の余白やマージンなど（適宜調整してね！）
+      const searchInputHeight = searchInputEl.offsetHeight || 40; // 検索入力欄の高さです。
+      const messageAreaActualHeight = messageAreaEl.offsetHeight; // メッセージエリアの実際の高さです。
+      const verticalPaddingAndMargins = 40; // 上下の余白やマージンなどです。
 
       const targetWindowHeight = searchInputHeight + messageAreaActualHeight + verticalPaddingAndMargins;
 
       await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, Math.round(targetWindowHeight)));
     } catch (e) {
-      console.error("メッセージエリア表示時のウィンドウサイズ変更に失敗:", e);
+      console.error("メッセージエリア表示時のウィンドウサイズ変更に失敗しました。", e);
     }
   }
 
-  // ★★★ 実行履歴表示モードの時のウィンドウ高さ調整 (新規追加のリアクティブ処理) ★★★
+  // 実行履歴表示モード時のウィンドウの高さを調整するリアクティブ処理です。
   $: if (isRunHistoryModeActive) { adjustWindowHeightForMessageArea(messageAreaElementRef); }
 
-// itemCountはSvelteのリアクティブ変数として宣言！
+// itemCount は Svelte のリアクティブ変数として宣言します。
 $: itemCount = calcItemCount(totalResultsCountFromRust, displayLimit);
 
-// ★★★ ここにリアクティブな処理を追加するよ！ ★★★
-// selectedIndex が -1 (入力欄フォーカス状態) になって、
-// かつ justFocusedByKeyEvent が true (キー操作でフォーカス移動したよ！の合図) だったら、
-// searchInput (検索入力欄) にフォーカスを当てるんだ！ (๑•̀ㅂ•́)و✧
+// リアクティブな処理を記述します。
+// selectedIndex が -1（入力欄にフォーカスがある状態）で、
+// かつ justFocusedByKeyEvent が true（キー操作でフォーカスが移動した状態）の場合、
+// searchInput（検索入力欄）にフォーカスを当てます。
   $: if (browser && selectedIndex === -1 && justFocusedByKeyEvent && searchInput) {
-    tick().then(() => { // DOMの更新をちょっと待ってからフォーカス！ (Svelteのお作法だね！)
+    tick().then(() => { // DOM の更新を待ってからフォーカスを当てます。
       searchInput.focus();
-      // フォーカスを当てたら、justFocusedByKeyEvent フラグは false に戻しておくね！
-      // これで、意図しないタイミングで何度もフォーカスが当たっちゃうのを防げるよ！
+      // フォーカスを当てたら、justFocusedByKeyEvent フラグを false に戻します。
+      // これにより、意図しないタイミングで繰り返しフォーカスが当たるのを防ぎます。
       justFocusedByKeyEvent = false;
     });
   }
 
 $: if (visibleItems.length === 0 && totalResultsCountFromRust === 0) selectedIndex = -1;
 
-let itemsToRenderInView = 0; // 実際に一度に画面に描画するアイテムの数 (listVisibleHeight から計算)
-// 検索ボックスにフォーカスが当たった時は、履歴選択モードを解除するよ
+let itemsToRenderInView = 0; // 一度に画面へ描画する項目数です（listVisibleHeight から計算します）。
+// 検索ボックスにフォーカスが当たった場合は、履歴選択モードを解除します。
 function handleSearchInputFocus() {
   selectedIndex = -1;
   currentHistoryIndex = -1;
   userInputBeforeHistoryBrowse = null;
 }
-// スクロールハンドラをlistViewLogicから生成！
+// スクロールハンドラを listViewLogic から生成します。
 const handleScroll = createScrollHandler({
   isLoadingMoreRef: () => isLoadingMore,
   totalResultsCountFromRustRef: () => totalResultsCountFromRust,
@@ -999,18 +988,18 @@ const handleScroll = createScrollHandler({
       bind:this={searchInput}
       on:keydown={handleKeydown} 
       on:focus={handleSearchInputFocus}
-      placeholder="検索キーワードを入力..."
+      placeholder="検索キーワードを入力してください..."
       aria-label="検索キーワード"
       class="{styles.input} {isLoadingMore ? styles['input-loading'] : ''}"
     />
   </div>
 
   {#if isLoadingMore}
-    <p class={styles['loading-message']}>検索してるよ... ちょっと待ってね！ ٩(ˊᗜˋ*)و</p>
+    <p class={styles['loading-message']}>検索しています。しばらくお待ちください。</p>
   {/if}
 
   {#if (isHelpModeActive && helpContentText) || (isRunHistoryModeActive && runHistory.length > 0)}
-    <!-- ヘルプモード または 実行履歴表示モードの時は、このエリアを使うよ！ -->
+    <!-- ヘルプモードまたは実行履歴表示モードの場合は、このエリアを使用します。 -->
     <div
       bind:this={messageAreaElementRef}
       class="{styles.message} {styles['message-as-help-scroll']}"
@@ -1025,10 +1014,10 @@ const handleScroll = createScrollHandler({
         {#if isHelpModeActive}
           {helpContentText}
         {:else if isRunHistoryModeActive}
-          <!-- ★★★ ここから実行履歴リストの骨組み！ ★★★ -->
+          <!-- 実行履歴のリストを表示します。 -->
           <p class={styles['run-history-header']}>{get(t)('commands.runhistory.listHeader')}</p>
           <div class={styles['run-history-list']}>
-            <!-- ★★★ ここに #each でリストアイテムを表示するよ！ ★★★ -->
+            <!-- #each でリストの項目を表示します。 -->
             {#each runHistory as itemPath, index (itemPath)}
               {@const isSelected = selectedRunHistoryIndex === index}
               {@const baseName = getBaseName(itemPath)}
@@ -1037,14 +1026,14 @@ const handleScroll = createScrollHandler({
                 class="{styles.item} {isSelected ? styles.selected : ''}"
                 aria-label={itemPath}
                 on:click={async () => {
-                  selectedRunHistoryIndex = index; // クリックされたアイテムを選択状態に
+                  selectedRunHistoryIndex = index; // クリックされた項目を選択状態にします。
                   await executeAndExitRunHistoryMode(itemPath);
                 }}
                 on:keydown={async (event) => {
-                  // Enterキーかスペースキーで実行できるようにするよ！
+                  // Enter キーまたはスペースキーで実行できるようにします。
                   if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault(); // デフォルトの動作（スペースでのスクロールなど）を防ぐ
-                    // このアイテムを実行してモードを終了するよ！
+                    event.preventDefault(); // 既定の動作（スペースでのスクロールなど）を防ぎます。
+                    // この項目を実行してモードを終了します。
                     await executeAndExitRunHistoryMode(itemPath);
                   }
                 }}
@@ -1061,7 +1050,7 @@ const handleScroll = createScrollHandler({
                     {/if}
                   </div>
                 {:catch error}
-                  <div class={styles['item-icon-area']}></div> <!-- エラー時もレイアウトが崩れないように空のdiv -->
+                  <div class={styles['item-icon-area']}></div> <!-- エラー時もレイアウトが崩れないように空の div を配置します。 -->
                 {/await}
                 <div class={styles['item-text-area']}>
                   <span class={styles['item-name']}>{baseName}</span>
@@ -1079,7 +1068,7 @@ const handleScroll = createScrollHandler({
     <p class:error-message={message.includes('エラー')} class={styles.message} role="status" aria-live="polite">{message}</p>
   {/if}
 
-  {#if totalResultsCountFromRust > 0 && !isHelpModeActive && !isRunHistoryModeActive} <!-- ヘルプモードと実行履歴モードの時は結果リストは表示しないよ -->
+  {#if totalResultsCountFromRust > 0 && !isHelpModeActive && !isRunHistoryModeActive} <!-- ヘルプモードと実行履歴モードでは結果リストを表示しません。 -->
     <div 
       class={styles['results-list-scroll-container']}
       bind:this={resultsListScrollContainerElement}

@@ -3,22 +3,19 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
-	// Consult https://svelte.dev/docs/kit/integrations
-	// for more information about preprocessors
+	// プリプロセッサーの詳細は https://svelte.dev/docs/kit/integrations を参照してください。
 	preprocess: vitePreprocess(),
 
 	kit: {
-		// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
-		// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
-		// See https://svelte.dev/docs/kit/adapters for more information about adapters.
+		// アダプターは対象環境に応じて選択します。
+		// 詳細は https://svelte.dev/docs/kit/adapters を参照してください。
 
-    // adapter-auto から adapter-static に変更！
+    // 静的サイトとして出力するため、adapter-static を使用します。
     adapter: adapter({
-      // 静的ファイルを出力するフォルダを指定するよ
-      // これでプロジェクトルートの 'build' フォルダに出力されるようになるはず！
+      // 出力先のフォルダーを指定します。
       pages: 'build',
       assets: 'build',
-      fallback: 'index.html', // SPAモードにするために、メインのHTMLファイルを指定するよ！
+      fallback: 'index.html', // SPA モードにするため、メインの HTML ファイルを指定します。
       precompress: false,
       strict: true
     })
