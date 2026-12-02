@@ -1,7 +1,7 @@
 {
   "commands": {
     "help": {
-      "intro": "Seeku Usage Help\n--------------------------------------\n[Basic Usage]\n・Type text and press Enter: Search.\n・↑ ↓ Keys: Select items.\n・Enter Key (when item selected): Open the selected item.\n・Ctrl + Enter (when item selected): Open with administrator privileges (if supported).\n・Esc Key: Close the window.\n--------------------------------------\n[Global Shortcut]\n・Alt + Space:\n　Toggle window visibility.\n--------------------------------------\n(More commands are planned.)",
+      "intro": "Seeku Usage Help\n--------------------------------------\n[Basic Usage]\n・Type text and press Enter: Search.\n・↑ ↓ Keys: Select items.\n・Enter Key (when item selected): Open the selected item.\n・Ctrl + Enter (when item selected): Open with administrator privileges (if supported).\n・Esc Key: Close the window.\n--------------------------------------\n[Global Shortcut]\n・Ctrl + Alt + Space:\n　Toggle window visibility.\n--------------------------------------\n(More commands are planned.)",
       "commandListHeader": "[Commands]",
       "description": {
         "help": "Show this help message.",
