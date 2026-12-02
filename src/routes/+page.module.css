@@ -13,7 +13,7 @@
   background: transparent !important; /* html の背景も透明にします。 */
   margin: 0;
   padding: 0;
-  font-family: 'M PLUS 1 Code', monospace;
+  font-family: Consolas, 'Courier New', monospace;
   font-weight: bold;
 }
 main {
