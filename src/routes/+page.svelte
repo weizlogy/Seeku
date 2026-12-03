@@ -31,8 +31,7 @@
     handleRunHistoryModeKeydown,
     handleHelpModeKeydown,
     handleSearchHistoryBrowseKeydown,
-    handleNormalSearchKeydown,
-    handleResultItemKeydown
+    handleNormalSearchKeydown
   } from '$lib/keyboardHandlers';
   import styles from './+page.module.css';
 
@@ -535,81 +534,92 @@ async function fetchAndSetIconType(itemPath: string) {
 
 
 
+  /**
+   * キー入力は入力欄や候補項目に限らず、ウィンドウ全体で一括して処理します。
+   * こうすることで、マウスクリックでフォーカスが body などに飛んだ後でも
+   * 矢印キーによる選択移動が止まりません。
+   */
   async function handleKeydown(event: KeyboardEvent) {
+    if (event.isComposing) return; // IME の変換中は操作しません。
+
+    if (event.target !== searchInput && event.key.length === 1
+        && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      // 文字が入力された場合は、フォーカスの位置に関係なく入力欄へ戻します。
+      currentHistoryIndex = -1;
+      userInputBeforeHistoryBrowse = null;
+      searchInput?.focus();
+    }
+
     // Shift + ↓/↑ で実行履歴モードを操作します。
-    // (入力欄にフォーカスがある場合のみ反応します。)
-    if (document.activeElement === searchInput) {
-      // Shift + ArrowDown/ArrowUp は実行履歴モードの開始とナビゲーションに使用するため、
-      // 他のモード別ハンドラより先に処理します。
-      if (event.shiftKey && event.key === 'ArrowDown') {
-        event.preventDefault(); // 既定のスクロールを防ぎます。
-        if (!isRunHistoryModeActive && runHistory.length > 0) {
-          // 実行履歴モードに入ります。
-          // 実行履歴モードに入る前に、起動時のウィンドウの高さを保持します。
-          if (initialWindowHeight !== undefined) {
-            previousWindowHeightBeforeRunHistory = initialWindowHeight;
-          } else {
-            // initialWindowHeight がまだ設定されていない場合（ほぼありませんが念のため）、
-            // 現在のウィンドウの高さをフォールバックとして使用します。
-            try {
-              const currentSize = await WebviewWindow.getCurrent().innerSize();
-              previousWindowHeightBeforeRunHistory = currentSize.height;
-            } catch (e) { console.error("実行履歴モード開始前のウィンドウ高さの取得に失敗しました（フォールバック）。", e); }
-          }
-          // 実行履歴表示モードを有効にします。
-          selectedRunHistoryIndex = 0; // 最初の項目を選択状態にします。
-          // ヘルプモードの場合は解除し、ウィンドウの高さも戻します。
-          if (isHelpModeActive) {
-            isHelpModeActive = false;
-            helpScrollTransformY = 0;
-            if (previousWindowHeightBeforeHelp !== undefined && currentWindowWidth !== undefined) {
-              try {
-                await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeHelp));
-              } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
-              previousWindowHeightBeforeHelp = undefined;
-            }
-          }
-          isRunHistoryModeActive = true; // 他の表示をクリアした後に状態を変更します。
-          // 実行履歴モードに入るときは、他の表示をクリアします。
-          message = '';
-          visibleItems = [];
-          totalResultsCountFromRust = 0;
-          selectedIndex = -1; // 通常の検索結果の選択も解除します。
-        } else if (isRunHistoryModeActive && runHistory.length > 0) {
-          // 実行履歴表示モード中は、選択を下に移動します（Shift + ↓ でも移動できます）。
-          selectedRunHistoryIndex = Math.min(runHistory.length - 1, selectedRunHistoryIndex + 1);
+    // Shift + ArrowDown/ArrowUp は実行履歴モードの開始とナビゲーションに使用するため、
+    // 他のモード別ハンドラより先に処理します。
+    if (event.shiftKey && event.key === 'ArrowDown') {
+      event.preventDefault(); // 既定のスクロールを防ぎます。
+      if (!isRunHistoryModeActive && runHistory.length > 0) {
+        // 実行履歴モードに入ります。
+        // 実行履歴モードに入る前に、起動時のウィンドウの高さを保持します。
+        if (initialWindowHeight !== undefined) {
+          previousWindowHeightBeforeRunHistory = initialWindowHeight;
+        } else {
+          // initialWindowHeight がまだ設定されていない場合（ほぼありませんが念のため）、
+          // 現在のウィンドウの高さをフォールバックとして使用します。
+          try {
+            const currentSize = await WebviewWindow.getCurrent().innerSize();
+            previousWindowHeightBeforeRunHistory = currentSize.height;
+          } catch (e) { console.error("実行履歴モード開始前のウィンドウ高さの取得に失敗しました（フォールバック）。", e); }
         }
-        return; // Shift + ↓ の処理はここまでです。
-      } else if (event.shiftKey && event.key === 'ArrowUp') {
-        event.preventDefault(); // 既定のスクロールを防ぎます。
-        if (isRunHistoryModeActive && selectedRunHistoryIndex > 0) {
-          // 実行履歴表示モード中は、選択を上に移動します（Shift + ↑ でも移動できます）。
-          selectedRunHistoryIndex = Math.max(0, selectedRunHistoryIndex - 1);
-        } else if (isRunHistoryModeActive && selectedRunHistoryIndex === 0) {
-          // 実行履歴表示モード中に最初の項目を選択している状態で Shift+↑ が押された場合はモードを解除します。
-          isRunHistoryModeActive = false;
-          selectedRunHistoryIndex = -1; // 実行履歴の選択を解除します。
-          // モード解除時にウィンドウの高さを元に戻します。
-          if (previousWindowHeightBeforeRunHistory !== undefined && currentWindowWidth !== undefined) {
+        // 実行履歴表示モードを有効にします。
+        selectedRunHistoryIndex = 0; // 最初の項目を選択状態にします。
+        // ヘルプモードの場合は解除し、ウィンドウの高さも戻します。
+        if (isHelpModeActive) {
+          isHelpModeActive = false;
+          helpScrollTransformY = 0;
+          if (previousWindowHeightBeforeHelp !== undefined && currentWindowWidth !== undefined) {
             try {
-              await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeRunHistory));
+              await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeHelp));
             } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
             previousWindowHeightBeforeHelp = undefined;
           }
-          await tick(); // DOM の更新やリアクティブな処理を待ちます。
-
-          // モード解除時は検索入力欄にフォーカスを戻します。
-          searchInput?.focus();
         }
-        return; // Shift + ↑ の処理はここまでです。
+        isRunHistoryModeActive = true; // 他の表示をクリアした後に状態を変更します。
+        // 実行履歴モードに入るときは、他の表示をクリアします。
+        message = '';
+        visibleItems = [];
+        totalResultsCountFromRust = 0;
+        selectedIndex = -1; // 通常の検索結果の選択も解除します。
+      } else if (isRunHistoryModeActive && runHistory.length > 0) {
+        // 実行履歴表示モード中は、選択を下に移動します（Shift + ↓ でも移動できます）。
+        selectedRunHistoryIndex = Math.min(runHistory.length - 1, selectedRunHistoryIndex + 1);
       }
+      return; // Shift + ↓ の処理はここまでです。
+    } else if (event.shiftKey && event.key === 'ArrowUp') {
+      event.preventDefault(); // 既定のスクロールを防ぎます。
+      if (isRunHistoryModeActive && selectedRunHistoryIndex > 0) {
+        // 実行履歴表示モード中は、選択を上に移動します（Shift + ↑ でも移動できます）。
+        selectedRunHistoryIndex = Math.max(0, selectedRunHistoryIndex - 1);
+      } else if (isRunHistoryModeActive && selectedRunHistoryIndex === 0) {
+        // 実行履歴表示モード中に最初の項目を選択している状態で Shift+↑ が押された場合はモードを解除します。
+        isRunHistoryModeActive = false;
+        selectedRunHistoryIndex = -1; // 実行履歴の選択を解除します。
+        // モード解除時にウィンドウの高さを元に戻します。
+        if (previousWindowHeightBeforeRunHistory !== undefined && currentWindowWidth !== undefined) {
+          try {
+            await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth, previousWindowHeightBeforeRunHistory));
+          } catch (e) { console.error("ウィンドウの高さの復元に失敗しました。", e); }
+          previousWindowHeightBeforeHelp = undefined;
+        }
+        await tick(); // DOM の更新やリアクティブな処理を待ちます。
+
+        // モード解除時は検索入力欄にフォーカスを戻します。
+        searchInput?.focus();
+      }
+      return; // Shift + ↑ の処理はここまでです。
     }
 
 
 
     // 実行履歴モードが有効な場合は、そのキー操作を優先します。
     if (isRunHistoryModeActive) {
-      if (document.activeElement !== searchInput) return;
       await handleRunHistoryModeKeydown(event, {
         runHistory,
         selectedRunHistoryIndex,
@@ -661,7 +671,7 @@ async function fetchAndSetIconType(itemPath: string) {
     }
 
     // Ctrl+↑/↓ で検索履歴を操作します。
-    if (event.ctrlKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && document.activeElement === searchInput) {
+    if (event.ctrlKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault(); // 既定の動作（ページのスクロールなど）を止めます。
       await handleSearchHistoryBrowseKeydown(event, {
         searchHistory,
@@ -703,21 +713,6 @@ async function fetchAndSetIconType(itemPath: string) {
       getItemByGlobalIndexFn: (idx) => getItemByGlobalIndex(idx, visibleStartIndex, visibleItems),
       handleSearch,
       executeResult,
-    });
-  }
-
-  async function handleResultKeydown(event: KeyboardEvent, idx: number) {
-    await handleResultItemKeydown({
-      event,
-      localIndex: idx,
-      itemCount,
-      selectedIndex,
-      totalResultsCountFromRust,
-      visibleItems,
-      visibleStartIndex,
-      getItemByGlobalIndexFn: (gIdx) => getItemByGlobalIndex(gIdx, visibleStartIndex, visibleItems),
-      executeResult,
-      navigateAndFocus,
     });
   }
 
@@ -808,17 +803,9 @@ async function fetchAndSetIconType(itemPath: string) {
         initialWindowHeight = size.height;
       }
     });
-    const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (event.target !== searchInput && event.key.length === 1
-          && !event.ctrlKey && !event.altKey && !event.metaKey) {
-        // グローバルなキー入力で検索欄にフォーカスが移る場合は、履歴選択状態を解除します。
-        currentHistoryIndex = -1;
-        userInputBeforeHistoryBrowse = null;
-
-        searchInput.focus(); // 検索欄にフォーカスを当てます。
-      }
-    };
-    window.addEventListener('keydown', handleGlobalKeyDown);
+    // キー操作はウィンドウ全体で受け取ります。入力欄や候補項目にフォーカスがなくても
+    // 矢印キーなどが機能するように、ここで handleKeydown に集約します。
+    window.addEventListener('keydown', handleKeydown);
 
     const handleMouseDown = (event: MouseEvent) => {
       if (event.ctrlKey) {
@@ -890,7 +877,7 @@ async function fetchAndSetIconType(itemPath: string) {
     });
 
     return () => { // コンポーネントが破棄される際にイベントリスナーを解除します。
-      window.removeEventListener('keydown', handleGlobalKeyDown);
+      window.removeEventListener('keydown', handleKeydown);
       window.removeEventListener('mousedown', handleMouseDown);
       window.removeEventListener('wheel', handleWheel);
       if (unlistenResizedFn) unlistenResizedFn();
@@ -986,7 +973,6 @@ const handleScroll = createScrollHandler({
       type="text"
       bind:value={searchTerm}
       bind:this={searchInput}
-      on:keydown={handleKeydown} 
       on:focus={handleSearchInputFocus}
       placeholder="検索キーワードを入力してください..."
       aria-label="検索キーワード"
@@ -1022,20 +1008,14 @@ const handleScroll = createScrollHandler({
               {@const isSelected = selectedRunHistoryIndex === index}
               {@const baseName = getBaseName(itemPath)}
               {@const displayPath = itemPath.replace(/^file:[/]+/, '')}
+              <!-- キーボード操作はウィンドウ全体の handleKeydown で処理するため、要素側には keydown を設けません。 -->
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div
                 class="{styles.item} {isSelected ? styles.selected : ''}"
                 aria-label={itemPath}
                 on:click={async () => {
                   selectedRunHistoryIndex = index; // クリックされた項目を選択状態にします。
                   await executeAndExitRunHistoryMode(itemPath);
-                }}
-                on:keydown={async (event) => {
-                  // Enter キーまたはスペースキーで実行できるようにします。
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault(); // 既定の動作（スペースでのスクロールなど）を防ぎます。
-                    // この項目を実行してモードを終了します。
-                    await executeAndExitRunHistoryMode(itemPath);
-                  }
                 }}
                 role="option"
                 aria-selected={isSelected ? 'true' : 'false'}
@@ -1078,13 +1058,14 @@ const handleScroll = createScrollHandler({
       <div class={styles['results-list-content']} style="height: {totalResultsCountFromRust * itemHeight}px; position: relative;">
         {#each visibleItems as item, localIndex (visibleStartIndex + localIndex) }
           {@const globalIndex = visibleStartIndex + localIndex}
+          <!-- キーボード操作はウィンドウ全体の handleKeydown で処理するため、要素側には keydown を設けません。 -->
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
           <div
             aria-label={item.name}
             title={item.path}
             class="{styles.item} {selectedIndex === globalIndex ? styles.selected : ''}"
             role="option"
             aria-selected={selectedIndex === globalIndex ? 'true' : 'false'}
-            on:keydown={(e) => handleResultKeydown(e, localIndex)}
             on:click={() => { selectedIndex = globalIndex; executeResult(item); }}
             data-index={globalIndex}
             tabindex={selectedIndex === globalIndex ? 0 : -1}

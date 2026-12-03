@@ -174,7 +174,8 @@ export async function handleRunHistoryModeKeydown(event: KeyboardEvent, context:
   } else if (event.key === 'ArrowDown') {
     event.preventDefault();
     context.setSelectedRunHistoryIndex(Math.min(context.runHistory.length - 1, context.selectedRunHistoryIndex + 1));
-  } else if (event.key === 'Enter') {
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    // スペースも Enter と同様に選択項目の実行に使用します。
     event.preventDefault();
     if (context.selectedRunHistoryIndex >= 0 && context.selectedRunHistoryIndex < context.runHistory.length) {
       await context.executeAndExitRunHistoryMode(context.runHistory[context.selectedRunHistoryIndex]);
@@ -350,124 +351,6 @@ export async function handleNormalSearchKeydown(context: NormalSearchKeydownCont
   } else if (event.key === 'Enter') {
     handleSearch();
   }
-}
-
-export interface ResultItemKeydownContext {
-  event: KeyboardEvent;
-  localIndex: number; // このアイテムの visibleItems 内でのインデックスです。
-  itemCount: number;
-  selectedIndex: number;
-  // setSelectedIndex: (idx: number) => void; // navigateAndFocus に統合されています。
-  totalResultsCountFromRust: number;
-  visibleItems: SearchResult[];
-  visibleStartIndex: number;
-  getItemByGlobalIndexFn: (globalIndex: number) => SearchResult | undefined;
-  executeResult: (item: SearchResult) => void;
-  // ensureSelectedItemVisibleAndFocusedFn: (isTriggeredByKeyEvent: boolean, resetKeyEventFlag: boolean) => Promise<void>;
-  // justFocusedByKeyEvent: boolean; // navigateAndFocus 内で処理します。
-  // setJustFocusedByKeyEvent: (v: boolean) => void; // navigateAndFocus 内で処理します。
-  navigateAndFocus: (newIndex: number) => Promise<void>;
-}
-
-export async function handleResultItemKeydown(context: ResultItemKeydownContext) {
-  const {
-    event,
-    localIndex,
-    itemCount,
-    totalResultsCountFromRust,
-    visibleStartIndex,
-    getItemByGlobalIndexFn,
-    executeResult,
-    navigateAndFocus,
-  } = context;
-
-  event.stopPropagation();
-  const maxSelectableIndex = itemCount - 1;
-  const globalCurrentIndex = visibleStartIndex + localIndex;
-
-  if (event.key === 'ArrowUp') {
-    event.preventDefault();
-    if (globalCurrentIndex === 0) {
-      await navigateAndFocus(-1);
-    } else {
-      await navigateAndFocus(globalCurrentIndex - 1);
-    }
-  } else if (event.key === 'ArrowDown') {
-    event.preventDefault();
-    if (globalCurrentIndex < maxSelectableIndex) {
-      await navigateAndFocus(globalCurrentIndex + 1);
-    }
-  } else if (event.key === 'Tab') {
-    if (event.shiftKey && globalCurrentIndex === 0) {
-      event.preventDefault();
-      await navigateAndFocus(-1);
-    }
-  } else if (event.key === 'ArrowLeft') {
-    event.preventDefault();
-    await navigateAndFocus(-1);
-  } else if (event.key === 'ArrowRight') {
-    event.preventDefault();
-    await navigateAndFocus(-1);
-  } else if (event.key === 'Enter') {
-    if (globalCurrentIndex >= 0 && globalCurrentIndex < totalResultsCountFromRust) {
-      const itemToExecute = getItemByGlobalIndexFn(globalCurrentIndex);
-      if (itemToExecute) {
-        if (event.ctrlKey) {
-          invoke('open_path_as_admin', { path: itemToExecute.path })
-            .catch(err => console.error('管理者権限での実行に失敗しました。', err));
-        } else {
-          executeResult(itemToExecute);
-        }
-      }
-    }
-  }
-}
-
-/**
- * リストアイテム用の keydown ハンドラーです。
- */
-export async function handleResultKeydown({
-  event,
-  idx,
-  itemCount,
-  // selectedIndex, // handleResultItemKeydown には selectedIndex を直接渡しません。（navigateAndFocus 経由で処理します）
-  // setSelectedIndex, // handleResultItemKeydown は navigateAndFocus を使うため不要です。
-  totalResultsCountFromRust,
-  visibleItems,
-  visibleStartIndex,
-  getItemByGlobalIndexFn,
-  executeResult,
-  // ensureSelectedItemVisibleAndFocusedFn, // navigateAndFocus に統合されています。
-  // justFocusedByKeyEvent, // navigateAndFocus で処理します。
-  // setJustFocusedByKeyEvent, // navigateAndFocus で処理します。
-  navigateAndFocus
-}: {
-  event: KeyboardEvent,
-  idx: number,
-  itemCount: number,
-  selectedIndex: number,
-  setSelectedIndex: (idx: number) => void,
-  totalResultsCountFromRust: number,
-  visibleItems: SearchResult[],
-  visibleStartIndex: number,
-  getItemByGlobalIndexFn: (globalIndex: number) => SearchResult | undefined,
-  executeResult: (item: SearchResult) => void,
-  navigateAndFocus: (newIndex: number) => Promise<void>
-}) {
-  // handleResultItemKeydown を呼び出します。
-  // 必要な情報を context オブジェクトにまとめて渡します。
-  await handleResultItemKeydown({
-    event,
-    localIndex: idx,
-    itemCount,
-    selectedIndex: -1, // handleResultItemKeydown は selectedIndex を直接使わないためダミー値を渡します。
-    totalResultsCountFromRust,
-    visibleItems,
-    visibleStartIndex,
-    getItemByGlobalIndexFn,
-    executeResult,
-    navigateAndFocus,
-  });
 }
 
 // キーボード系のロジックはこのモジュールに集約されています。
