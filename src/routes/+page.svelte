@@ -383,11 +383,7 @@ async function handleSearch() {
     }
   } catch (error) {
     console.error('検索に失敗しました。', error);
-    let userFriendlyMessage = `検索中にエラーが発生しました。\nもう一度お試しください。`;
-    if (String(error).includes('invalid type: map, expected a sequence')) {
-      userFriendlyMessage = `検索結果のデータ形式が正しくないため、表示できませんでした。\n1件のみ見つかった場合に発生することがあります。\n繰り返し発生する場合は、アプリの開発者にお問い合わせください。`;
-    }
-    message = userFriendlyMessage;
+    message = `検索中にエラーが発生しました。\nもう一度お試しください。`;
     visibleItems = [];
     visibleStartIndex = 0;
     selectedIndex = -1;

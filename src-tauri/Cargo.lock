@@ -15,6 +15,7 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-log",
+ "windows",
 ]
 
 [[package]]

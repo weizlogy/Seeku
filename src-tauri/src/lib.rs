@@ -1,4 +1,5 @@
 mod searcher;
+mod windows_search;
 
 use anyhow::anyhow;
 use tauri::{menu::{Menu, MenuItem}, App, AppHandle, Emitter, Manager, Result, Wry}; use tauri_plugin_global_shortcut::{ShortcutState};

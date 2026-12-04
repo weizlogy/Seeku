@@ -45,9 +45,6 @@
     ],
     "windows": {
       "certificateThumbprint": null
-    },
-    "resources": [
-      "powershell/search.ps1"
-    ]
+    }
   }
 }

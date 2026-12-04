@@ -50,7 +50,7 @@ Seeku は、Windows Search のインデックスを利用してアプリケー�
 ### 技術スタック
 *   **バックエンド**: Rust (Tauri フレームワーク)
 *   **フロントエンド**: Svelte
-*   **検索ロジック**: PowerShell (`powershell/search.ps1`) - Windows Search インデックスを利用
+*   **検索ロジック**: Rust Native (`src-tauri/src/windows_search.rs`) - COM/ADO 経由で Windows Search インデックスを直接利用
 
 ### セットアップと実行方法 (Windows 向け)
 
@@ -82,6 +82,6 @@ Seeku は、Windows Search のインデックスを利用してアプリケー�
     ビルドされたアプリケーションは `src-tauri/target/release/bundle/msi/` (インストーラー) や `src-tauri/target/release/` (実行ファイル) に生成されます。
 
 ### 今後の展望・課題
-*   **Rust Native での Windows Search 実装**: 現在 PowerShell を介して行っている Windows Search へのアクセスを、将来的には Rust のネイティブコードで直接実装し、パフォーマンス向上や依存関係の削減を目指します。
+*   **Windows Search ネイティブ実装**: 検索処理は Rust のネイティブコード (`src-tauri/src/windows_search.rs`) から COM/ADO 経由で Windows Search を直接利用しています。PowerShell への依存はありません。Windows Search サービスが無効な環境では検索できません。
 
 この README が Seeku の理解と利用の一助となれば幸いです。

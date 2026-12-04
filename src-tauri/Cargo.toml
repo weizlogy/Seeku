@@ -26,3 +26,8 @@ tauri = { version = "2.5.1", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-global-shortcut = "2"
+windows = { version = "0.61", features = [
+  "Win32_System_Com",
+  "Win32_System_Ole",
+  "Win32_System_Variant",
+] }
