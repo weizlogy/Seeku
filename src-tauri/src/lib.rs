@@ -1,5 +1,6 @@
 mod searcher;
 mod windows_search;
+mod windows_shell;
 
 use anyhow::anyhow;
 use tauri::{menu::{Menu, MenuItem}, App, AppHandle, Emitter, Manager, Result, Wry}; use tauri_plugin_global_shortcut::{ShortcutState};
@@ -7,8 +8,6 @@ use tauri::{menu::{Menu, MenuItem}, App, AppHandle, Emitter, Manager, Result, Wr
 use tauri_plugin_log::{Target, TargetKind};
 use std::sync::{Arc, Mutex}; // AppState を Tauri に管理させるために使用します。
 use std::fs;
-#[cfg(target_os = "windows")] // Windows の場合のみ使用します。
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 
 pub mod history_manager;
@@ -134,34 +133,14 @@ fn save_window_settings(app_handle: AppHandle<Wry>, settings: WindowSettings) ->
 
 #[tauri::command]
 fn open_path(path: String) -> Result<()> {
-  use std::process::Command;
-  let mut command = Command::new("cmd");
-  command.args(&["/C", "start", "", &path]);
-
-  // Windows ではコマンド実行時に新しいコンソールウィンドウを開かないようにします。
-  #[cfg(target_os = "windows")]
-  command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-  command.spawn()
-    .map_err(|e| tauri::Error::Anyhow(anyhow!(e.to_string())))?;
-  Ok(())
+  windows_shell::open(&path)
+    .map_err(|e| tauri::Error::Anyhow(anyhow!(e)))
 }
 
 #[tauri::command]
 fn open_path_as_admin(path: String) -> Result<()> {
-  use std::process::Command;
-  let mut command = Command::new("powershell");
-  command.args(&[
-      "-Command",
-      &format!("Start-Process -FilePath \"{}\" -Verb RunAs", path.replace("\"", "\\\"")) // パス中のダブルクォートをエスケープします。
-    ]);
-
-  // Windows では管理者権限での実行時も新しいコンソールウィンドウを開かないようにします。
-  #[cfg(target_os = "windows")]
-  command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-
-  let _ = command.output() // .spawn() ではなく .output() を使用しています。
-    .map_err(|e| format!("PowerShell の実行に失敗しました: {}", e));
-  Ok(())
+  windows_shell::run_as_admin(&path)
+    .map_err(|e| tauri::Error::Anyhow(anyhow!(e)))
 }
 
 // 履歴関連のコマンドです。
