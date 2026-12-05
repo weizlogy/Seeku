@@ -3,6 +3,14 @@
  */
 import { $_ } from '$lib/i18n'; // 翻訳関数をインポートします。
 import { get } from 'svelte/store'; // get関数をインポートします。
+import {
+  DEFAULT_FONT_SIZE,
+  DEFAULT_FONT_FAMILY,
+  DEFAULT_FONT_COLOR,
+  DEFAULT_TOGGLE_SHORTCUT,
+  MIN_FONT_SIZE,
+  MAX_FONT_SIZE
+} from '$lib/constants'; // フォント・ショートカットの既定値と範囲です。
 
 // コマンドごとの処理を関数に切り出します。
 // これにより、handleCommand関数を簡潔に保ち、
@@ -24,6 +32,10 @@ function handleHelpCommand(setMessage: (msg: string) => void): void {
     { name: 'history', descriptionKey: 'commands.help.description.history' },
     { name: 'lang', descriptionKey: 'commands.help.description.lang' }, // 言語コマンドのヘルプです。
     { name: 'rh', descriptionKey: 'commands.help.description.runhistory', alias: 'runhistory' }, // 実行履歴コマンドのヘルプです。
+    { name: 'fontsize', descriptionKey: 'commands.help.description.fontsize' }, // フォントサイズ変更コマンドのヘルプです。
+    { name: 'fontfamily', descriptionKey: 'commands.help.description.fontfamily' }, // フォントファミリー変更コマンドのヘルプです。
+    { name: 'fontcolor', descriptionKey: 'commands.help.description.fontcolor' }, // 文字色変更コマンドのヘルプです。
+    { name: 'shortcut', descriptionKey: 'commands.help.description.shortcut' }, // 表示/非表示ショートカット変更コマンドのヘルプです。
     // コマンドを追加する場合は、ここにも追加します。
   ];
 
@@ -194,6 +206,159 @@ function handleLangCommand(
   }
 }
 
+/**
+ * フォントサイズ変更コマンドを処理します。
+ * @param commandParts コマンドの引数部分の配列
+ * @param setMessage 画面にメッセージを表示するための関数
+ * @param options コマンド実行に必要なオプション
+ */
+async function handleFontSizeCommand(
+  commandParts: string[],
+  setMessage: (msg: string) => void,
+  options?: {
+    setFontSize?: (size: number) => void | Promise<void>;
+    currentFontSize?: number;
+  }
+): Promise<void> {
+  const t = get($_);
+  const { setFontSize, currentFontSize } = options || {};
+  if (!setFontSize || currentFontSize === undefined) {
+    setMessage(t('commands.fontsize.notSupported'));
+    return;
+  }
+
+  const arg = commandParts[1]?.toLowerCase();
+  if (!arg) {
+    setMessage(t('commands.fontsize.current', { values: { size: currentFontSize } }));
+    return;
+  }
+  if (arg === 'reset') {
+    await setFontSize(DEFAULT_FONT_SIZE);
+    setMessage(t('commands.fontsize.reset', { values: { size: DEFAULT_FONT_SIZE } }));
+    return;
+  }
+
+  const size = parseInt(arg, 10);
+  if (isNaN(size) || size < MIN_FONT_SIZE || size > MAX_FONT_SIZE) {
+    setMessage(t('commands.fontsize.invalidValueExample', { values: { example: '/fontsize 18' } }));
+    return;
+  }
+  await setFontSize(size);
+  setMessage(t('commands.fontsize.set', { values: { size } }));
+}
+
+/**
+ * フォントファミリー変更コマンドを処理します。
+ * スペースを含むフォント名にも対応するため、引数は連結して扱います。
+ */
+async function handleFontFamilyCommand(
+  commandParts: string[],
+  setMessage: (msg: string) => void,
+  options?: {
+    setFontFamily?: (family: string) => void | Promise<void>;
+    currentFontFamily?: string;
+  }
+): Promise<void> {
+  const t = get($_);
+  const { setFontFamily, currentFontFamily } = options || {};
+  if (!setFontFamily || currentFontFamily === undefined) {
+    setMessage(t('commands.fontfamily.notSupported'));
+    return;
+  }
+
+  // 前後の引用符を取り除きます (例: /fontfamily "M PLUS 1 Code")。
+  const familyArg = commandParts.slice(1).join(' ').trim().replace(/^(['"])(.*)\1$/, '$2');
+  if (!familyArg) {
+    setMessage(t('commands.fontfamily.current', { values: { family: currentFontFamily } }));
+    return;
+  }
+  if (familyArg.toLowerCase() === 'reset') {
+    await setFontFamily(DEFAULT_FONT_FAMILY);
+    setMessage(t('commands.fontfamily.reset', { values: { family: DEFAULT_FONT_FAMILY } }));
+    return;
+  }
+
+  await setFontFamily(familyArg);
+  setMessage(t('commands.fontfamily.set', { values: { family: familyArg } }));
+}
+
+/**
+ * 文字色変更コマンドを処理します。
+ */
+async function handleFontColorCommand(
+  commandParts: string[],
+  setMessage: (msg: string) => void,
+  options?: {
+    setFontColor?: (color: string) => void | Promise<void>;
+    currentFontColor?: string;
+  }
+): Promise<void> {
+  const t = get($_);
+  const { setFontColor, currentFontColor } = options || {};
+  if (!setFontColor || currentFontColor === undefined) {
+    setMessage(t('commands.fontcolor.notSupported'));
+    return;
+  }
+
+  const colorArg = commandParts.slice(1).join(' ').trim().replace(/^(['"])(.*)\1$/, '$2');
+  if (!colorArg) {
+    setMessage(t('commands.fontcolor.current', { values: { color: currentFontColor } }));
+    return;
+  }
+  if (colorArg.toLowerCase() === 'reset') {
+    await setFontColor(DEFAULT_FONT_COLOR);
+    setMessage(t('commands.fontcolor.reset', { values: { color: DEFAULT_FONT_COLOR } }));
+    return;
+  }
+
+  // CSS として有効な色かどうかを判定します (環境によっては CSS.supports がありません)。
+  const isSupportedColor = typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+    ? CSS.supports('color', colorArg)
+    : /^(#[\da-f]{3,8}|[a-z]+|rgba?\(.+\))$/i.test(colorArg);
+  if (!isSupportedColor) {
+    setMessage(t('commands.fontcolor.invalidColorExample', { values: { example: '/fontcolor #00FF00' } }));
+    return;
+  }
+
+  await setFontColor(colorArg);
+  setMessage(t('commands.fontcolor.set', { values: { color: colorArg } }));
+}
+
+/**
+ * ウィンドウの表示/非表示を切り替えるショートカットの変更コマンドを処理します。
+ */
+async function handleShortcutCommand(
+  commandParts: string[],
+  setMessage: (msg: string) => void,
+  options?: {
+    setShortcut?: (shortcut: string) => Promise<void>;
+    currentShortcut?: string;
+  }
+): Promise<void> {
+  const t = get($_);
+  const { setShortcut, currentShortcut } = options || {};
+  if (!setShortcut || currentShortcut === undefined) {
+    setMessage(t('commands.shortcut.notSupported'));
+    return;
+  }
+
+  const shortcutArg = commandParts.slice(1).join(' ').trim().replace(/^(['"])(.*)\1$/, '$2');
+  if (!shortcutArg) {
+    setMessage(t('commands.shortcut.current', { values: { shortcut: currentShortcut } }));
+    return;
+  }
+
+  const isReset = shortcutArg.toLowerCase() === 'reset';
+  const newShortcut = isReset ? DEFAULT_TOGGLE_SHORTCUT : shortcutArg.toLowerCase();
+  try {
+    await setShortcut(newShortcut);
+    setMessage(t(isReset ? 'commands.shortcut.reset' : 'commands.shortcut.set', { values: { shortcut: newShortcut } }));
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    setMessage(t('commands.shortcut.invalid', { values: { shortcut: newShortcut, error } }));
+  }
+}
+
 // 実行履歴コマンド用の処理関数です。
 /**
  * 実行履歴コマンドを処理します。
@@ -296,6 +461,15 @@ const commandMap: {
       maxRunHistoryCount?: number;
       setMaxRunHistoryCount?: (newCount: number) => Promise<void>;
       executePath?: (path: string, runAsAdmin?: boolean) => Promise<void>;
+      // フォント・ショートカット関連のオプションです。
+      setFontSize?: (size: number) => void | Promise<void>;
+      currentFontSize?: number;
+      setFontFamily?: (family: string) => void | Promise<void>;
+      currentFontFamily?: string;
+      setFontColor?: (color: string) => void | Promise<void>;
+      currentFontColor?: string;
+      setShortcut?: (shortcut: string) => Promise<void>;
+      currentShortcut?: string;
     }
   ) => Promise<void> | void; // 非同期処理を含むコマンドがあるため、Promise<void> | void を返します。
 } = {
@@ -307,6 +481,10 @@ const commandMap: {
   lang: handleLangCommand, // 言語コマンドです。
   rh: handleRunHistoryCommand, // 実行履歴コマンドです。
   runhistory: handleRunHistoryCommand, // エイリアスです。
+  fontsize: handleFontSizeCommand, // フォントサイズ変更コマンドです。
+  fontfamily: handleFontFamilyCommand, // フォントファミリー変更コマンドです。
+  fontcolor: handleFontColorCommand, // 文字色変更コマンドです。
+  shortcut: handleShortcutCommand, // 表示/非表示ショートカット変更コマンドです。
   // コマンドを追加する場合は、ここに登録します。
   // 例: 'anotherCommand': handleAnotherCommand,
 };
@@ -332,6 +510,14 @@ const commandMap: {
  *   - `maxRunHistoryCount?`: 現在の実行履歴の最大保存件数
  *   - `setMaxRunHistoryCount?`: 実行履歴の最大保存件数を設定する関数
  *   - `executePath?`: 指定されたパスを実行する関数
+ *   - `setFontSize?`: フォントサイズ (px) を設定する関数
+ *   - `currentFontSize?`: 現在のフォントサイズ (px)
+ *   - `setFontFamily?`: フォントファミリーを設定する関数
+ *   - `currentFontFamily?`: 現在のフォントファミリー
+ *   - `setFontColor?`: 文字色を設定する関数
+ *   - `currentFontColor?`: 現在の文字色
+ *   - `setShortcut?`: 表示/非表示ショートカットを設定する関数
+ *   - `currentShortcut?`: 現在の表示/非表示ショートカット
  */
 export async function handleCommand(
   command: string,
@@ -356,6 +542,15 @@ export async function handleCommand(
     maxRunHistoryCount?: number;
     setMaxRunHistoryCount?: (newCount: number) => Promise<void>;
     executePath?: (path: string, runAsAdmin?: boolean) => Promise<void>;
+    // フォント・ショートカット関連のオプションです。
+    setFontSize?: (size: number) => void | Promise<void>;
+    currentFontSize?: number;
+    setFontFamily?: (family: string) => void | Promise<void>;
+    currentFontFamily?: string;
+    setFontColor?: (color: string) => void | Promise<void>;
+    currentFontColor?: string;
+    setShortcut?: (shortcut: string) => Promise<void>;
+    currentShortcut?: string;
   }
 ): Promise<void> {
   const commandParts = command.substring(1).split(' ');

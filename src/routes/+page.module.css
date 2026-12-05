@@ -69,7 +69,7 @@ input::placeholder {
   pointer-events: none; /* オーバーレイがクリック操作を妨げないようにします。 */
 }
 .message {
-  color: #555;
+  color: var(--text-color);
   margin: 0.25em 0;
   text-align: left; /* メッセージが増えた場合は左揃えにします。 */
   margin-left: 10px; /* 左側に余白を追加します。 */
@@ -79,8 +79,8 @@ input::placeholder {
 /* ヘルプ表示時に .message 要素へ付与するクラスです。 */
 .message-as-help-scroll {
   /* ヘルプエリアの高さを指定します。 */
-  min-height: 300px; /* 最低限の高さを確保します。 */
-  height: 300px;     /* 基本の高さも指定します。 */
+  min-height: calc(300px * var(--seeku-font-scale, 1)); /* フォントサイズに応じてスケールします。 */
+  height: calc(300px * var(--seeku-font-scale, 1));
   overflow: hidden; /* はみ出したテキストは非表示にします。 */
   /* border: 1px solid var(--border-color); */ /* 必要に応じて枠線を指定します。 */
   position: relative; /* 内の .help-scroll-inner-text を動かす基準にします。 */
@@ -98,7 +98,7 @@ input::placeholder {
   right: 0; /* 横幅いっぱいに広げるため right も指定します。 */
   /* width: 100%; だと padding がある場合に計算がずれるため、left/right で指定します。 */
   white-space: pre-wrap; /* 改行を表示します。 */
-  line-height: 18px; /* JS 側の HELP_LINE_HEIGHT_PX と揃えます。 */
+  line-height: calc(18px * var(--seeku-font-scale, 1)); /* JS 側のスケール済み HELP_LINE_HEIGHT_PX と揃えます。 */
   transition: transform 0.05s ease-out; /* スクロールをなめらかにアニメーションさせます。 */
   /* transform: translateY(0px); JS 側でこの値を操作します。 */
 }
@@ -120,12 +120,12 @@ input::placeholder {
 }
 .item {
   font-family: inherit; /* 親要素のフォントを継承します。 */
-  height: 35px; /* itemHeight 定数と同じ値にします。 */
+  height: calc(35px * var(--seeku-font-scale, 1)); /* JS 側のスケール済み itemHeight と同じ値にします。 */
   display: flex; /* アイコンとテキストを横に並べます。 */
   flex-direction: row; /* 横向きに配置します。 */
   align-items: center; /* アイコンとテキストを縦方向中央に揃えます。 */
   /* justify-content は既定値の flex-start（左寄せ）を使用します。 */
-  padding: 2px 0.5em; /* 上下にパディングを追加し、左右はそのままにします。 */
+  padding: calc(2px * var(--seeku-font-scale, 1)) 0.5em; /* 上下にパディングを追加し、左右はそのままにします。 */
   color: var(--text-color);
   border-radius: 4px;
   transition: background-color 0.2s ease, transform 0.1s ease;
@@ -155,12 +155,12 @@ input::placeholder {
   width: 100%; /* 省略表示を有効にします。 */
 }
 .item-icon-area {
-  width: 20px; /* アイコン表示エリアの幅を固定します。 */
+  width: calc(20px * var(--seeku-font-scale, 1)); /* アイコン表示エリアの幅をフォントサイズに合わせます。 */
   height: 100%; /* 親要素の高さに合わせます。 */
   display: flex;
   align-items: center; /* アイコンを上下中央に配置します。 */
   justify-content: center; /* アイコンを左右中央に配置します。 */
-  margin-right: 5px; /* テキストとの間に余白を追加します。 */
+  margin-right: calc(5px * var(--seeku-font-scale, 1)); /* テキストとの間に余白を追加します。 */
   flex-shrink: 0; /* コンテナが縮んでもアイコンエリアは縮めません。 */
 }
 .item-text-area {
@@ -185,7 +185,7 @@ input::placeholder {
   height: 1em; /* 高さを固定し、表示切り替え時のガタつきを防ぎます。 */
   position: absolute;
   right: 0px;
-  bottom: 5px;
+  bottom: calc(5px * var(--seeku-font-scale, 1));
 }
 .overflow-message {
   color: #888;
@@ -204,7 +204,7 @@ input::placeholder {
   background-color: var(--item-bg); /* 背景をわずかに付けて文字を読みやすくします。 */
   border: 1px solid var(--border-color); /* 枠線もわずかに付けます。 */
   border-radius: 6px; /* 角を丸めます。 */
-  padding: 8px 12px;
+  padding: calc(8px * var(--seeku-font-scale, 1)) calc(12px * var(--seeku-font-scale, 1));
   color: var(--text-color); /* 変数を使用して文字色を統一します。 */
   text-align: center;
   font-style: italic;
@@ -217,8 +217,8 @@ input::placeholder {
 /* 実行履歴リストのヘッダーです（styles.runHistoryHeader で使用）。 */
 .run-history-header {
   font-weight: bold;
-  margin-bottom: 10px;
-  padding: 0 10px; /* ヘルプのテキストエリアと見た目を揃えます。 */
+  margin-bottom: calc(10px * var(--seeku-font-scale, 1));
+  padding: 0 calc(10px * var(--seeku-font-scale, 1)); /* ヘルプのテキストエリアと見た目を揃えます。 */
   color: var(--text-color);
 }
 

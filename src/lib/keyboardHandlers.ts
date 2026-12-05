@@ -180,11 +180,6 @@ export async function handleRunHistoryModeKeydown(event: KeyboardEvent, context:
     if (context.selectedRunHistoryIndex >= 0 && context.selectedRunHistoryIndex < context.runHistory.length) {
       await context.executeAndExitRunHistoryMode(context.runHistory[context.selectedRunHistoryIndex]);
     }
-  } else if (event.key === 'Escape') {
-    event.preventDefault();
-    context.setIsRunHistoryModeActive(false);
-    context.setSelectedRunHistoryIndex(-1);
-    context.focusSearchInput();
   } else if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
     context.setIsRunHistoryModeActive(false);
     context.setSelectedRunHistoryIndex(-1);
@@ -222,14 +217,6 @@ export async function handleHelpModeKeydown(event: KeyboardEvent, context: HelpM
       const maxScrollDownNegative = Math.min(0, containerVisibleHeight - contentActualHeight);
       context.setHelpScrollTransformY(Math.max(maxScrollDownNegative, context.helpScrollTransformY - context.HELP_LINE_HEIGHT_PX));
     }
-  } else if (event.key === 'Escape') {
-    event.preventDefault();
-    context.setIsHelpModeActive(false);
-    context.setHelpContentText('');
-    context.setHelpScrollTransformY(0);
-    if (context.restoreWindowHeightBeforeHelp) await context.restoreWindowHeightBeforeHelp();
-    await tick();
-    context.focusSearchInput();
   } else if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
     context.setIsHelpModeActive(false);
     context.setHelpContentText('');

@@ -8,20 +8,30 @@
   import { listen } from '@tauri-apps/api/event';
   import FileIcon from '$lib/icons/fileicon.svelte';
   import FolderIcon from '$lib/icons/foldericon.svelte';
-  import type { SearchResult } from '$lib/types';
+  import type { SearchResult, WindowSettings } from '$lib/types';
   import {
     itemHeight,
+    baseHeight,
+    messageLineHeight,
+    maxHeight,
+    scaleWithFontSize,
     INITIAL_ITEMS_TO_LOAD,
     RENDER_BUFFER_ITEMS,
     FOCUS_RETRY_LIMIT,
     DEFAULT_MAX_HISTORY_COUNT,
     DEFAULT_WINDOW_WIDTH,
     DEFAULT_WINDOW_OPACITY,
-    DEFAULT_WINDOW_BACKGROUND_COLOR
+    DEFAULT_WINDOW_BACKGROUND_COLOR,
+    DEFAULT_FONT_SIZE,
+    DEFAULT_FONT_FAMILY,
+    DEFAULT_FONT_COLOR,
+    MIN_FONT_SIZE,
+    MAX_FONT_SIZE,
+    DEFAULT_TOGGLE_SHORTCUT
   } from '$lib/constants';
   import { fetchItemsFromRust, performSearch, getIconType } from '$lib/searchLogic';
   // SETTINGS_KEY_MAX_SEARCH_HISTORY は windowLogic 側で使用するため、ここでは使用しません。
-  import { applyInitialSettings, loadWindowSettings, saveWindowSettings as saveWindowSettingsToRust } from '$lib/windowLogic';
+  import { applyInitialSettings, buildFontFamily, loadWindowSettings, saveWindowSettings as saveWindowSettingsToRust } from '$lib/windowLogic';
   import { setLocale as setI18nLocale, currentLocale as i18nLocaleStore, availableLocales as i18nAvailableLocales, $_ as t } from '$lib/i18n';
   import { createScrollHandler, calcListAndWindowHeight, calcItemCount } from '$lib/listViewLogic';
   import { handleCommand as processCommand } from '$lib/commandHandler'; // コマンド処理の関数です。
@@ -71,12 +81,26 @@
   let currentWindowY: number | undefined = undefined;
   let currentOpacity: number = DEFAULT_WINDOW_OPACITY * 100; // ウィンドウの透明度です。0～100の整数で管理します。
   let currentBackgroundColor: string = DEFAULT_WINDOW_BACKGROUND_COLOR; // ウィンドウの背景色です。CSS で使用できる色文字列です。
+  let currentFontSize: number = DEFAULT_FONT_SIZE; // フォントサイズ (px) です。
+  let currentFontFamily: string = DEFAULT_FONT_FAMILY; // フォントファミリーです。
+  let currentFontColor: string = DEFAULT_FONT_COLOR; // 文字色です。
+  let currentShortcut: string = DEFAULT_TOGGLE_SHORTCUT; // 表示/非表示を切り替えるショートカットです。
+
+  // フォントサイズが変わってもレイアウトが崩れないよう、CSS と JS で同じ倍率を使います。
+  $: fontScale = currentFontSize / DEFAULT_FONT_SIZE;
+  $: effectiveItemHeight = scaleWithFontSize(itemHeight, currentFontSize);
+  $: effectiveBaseHeight = scaleWithFontSize(baseHeight, currentFontSize);
+  $: effectiveMessageLineHeight = scaleWithFontSize(messageLineHeight, currentFontSize);
+  $: effectiveMaxHeight = scaleWithFontSize(maxHeight, currentFontSize);
+  $: effectiveHelpLineHeight = scaleWithFontSize(HELP_LINE_HEIGHT_PX, currentFontSize);
 
   let settingsApplied = false; // 設定が適用されたかどうかのフラグです。
   let initialSettingsError: string | null = null; // 設定の読み込み時に発生したエラーです。
   let listVisibleHeight: number = 0; // リスト表示エリアの実際の高さです（CSS ピクセル）。
 
   let isLoadingMore = false; // 追加の項目を読み込み中かどうかのフラグです。
+  // 検索やクリアの順序性问题で古い結果が復活しないように、世代番号で判定します。
+  let searchGeneration = 0;
   let resultsListScrollContainerElement: HTMLElement | null = null; // スクロールコンテナのDOM要素を保持します。
   let justFocusedByKeyEvent = false; // キーイベントでフォーカスした直後かどうかのフラグです。
 
@@ -146,23 +170,16 @@
   }
 
   // リアクティブステートメントで <main> のスタイルを動的に生成します。
-  $: mainStyle = `background-color: ${getRgbaWithOpacity(currentBackgroundColor, currentOpacity)};`;
+  // フォント関連の値もここで反映します (em 単位の余白などがフォントサイズに追従します)。
+  $: mainStyle = `background-color: ${getRgbaWithOpacity(currentBackgroundColor, currentOpacity)}; font-size: ${currentFontSize}px; font-family: ${currentFontFamily}; --text-color: ${currentFontColor}; --seeku-font-scale: ${fontScale};`;
 
   /**
    * ウィンドウの透明度を設定し、設定を保存します。
    * @param opacityValue 0から100の整数
    */
   async function setWindowOpacity(opacityValue: number) {
-    const newOpacityForTauri = Math.max(0, Math.min(100, opacityValue)) / 100; // 0.0～1.0 に変換します。
-    currentOpacity = opacityValue; // UI表示用に0～100で保持します。
-    // const appWindow = WebviewWindow.getCurrent(); // ウィンドウ全体の透明度APIは呼び出しません。
-    // await appWindow.setOpacity(newOpacityForTauri); // 同上、使用しません。
-    await saveWindowSettingsToRust({
-      opacity: newOpacityForTauri,
-      backgroundColor: currentBackgroundColor, // 背景色も同時に保存します。
-      maxSearchHistory: maxHistoryCount, // 履歴の最大件数も保存します。
-      width: currentWindowWidth, x: currentWindowX, y: currentWindowY, displayLimit
-    });
+    currentOpacity = Math.max(0, Math.min(100, opacityValue)); // UI表示用に0～100で保持します。
+    await saveSettings();
   }
 
   /**
@@ -171,12 +188,54 @@
    */
   async function setWindowBackgroundColor(color: string) {
     currentBackgroundColor = color;
-    await saveWindowSettingsToRust({
+    await saveSettings();
+  }
+
+  /**
+   * 現在の設定値をまとめて Rust 側へ保存します。
+   * 設定コマンドから呼び出すほか、ウィンドウのリサイズ・移動時にも使用します。
+   */
+  async function saveSettings() {
+    const settings: WindowSettings = {
+      width: currentWindowWidth,
+      x: currentWindowX,
+      y: currentWindowY,
+      opacity: currentOpacity / 100,
+      displayLimit,
       backgroundColor: currentBackgroundColor,
-      opacity: currentOpacity / 100, // 透明度も現在の値を0.0～1.0で渡します。
-      maxSearchHistory: maxHistoryCount, // 履歴の最大件数も保存します。
-      width: currentWindowWidth, x: currentWindowX, y: currentWindowY, displayLimit
-    });
+      maxSearchHistory: maxHistoryCount,
+      fontSize: currentFontSize,
+      fontFamily: currentFontFamily,
+      fontColor: currentFontColor,
+      shortcut: currentShortcut
+    };
+    await saveWindowSettingsToRust(settings);
+  }
+
+  /** フォントサイズを設定し、設定を保存します。 */
+  async function setFontSize(size: number) {
+    currentFontSize = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, size));
+    await saveSettings();
+  }
+
+  /** 指定したフォントを優先し、既定のフォントをフォールバックとして設定します。 */
+  async function setFontFamily(family: string) {
+    currentFontFamily = buildFontFamily(family);
+    await saveSettings();
+  }
+
+  /** 文字色を設定し、設定を保存します。 */
+  async function setFontColor(color: string) {
+    // インライン style への注入を防ぎます。色としての妥当性はコマンド側で判定します。
+    currentFontColor = color.replace(/[;{}<>]/g, '').trim() || DEFAULT_FONT_COLOR;
+    await saveSettings();
+  }
+
+  /** 表示/非表示ショートカットを変更し、Rust 側の登録も更新します。 */
+  async function setToggleShortcut(shortcut: string) {
+    await invoke('set_toggle_shortcut', { shortcut }); // 失敗した場合は状態を変更しません。
+    currentShortcut = shortcut.toLowerCase();
+    await saveSettings();
   }
 
   // 検索履歴を Rust 側に保存する関数です。
@@ -242,6 +301,7 @@ async function handleSearch() {
     console.log('前の検索処理が実行中のため、処理を中断しました。');
     return; // 処理を中断します。
   }
+  const generation = ++searchGeneration; // ESC でクリアされた場合は古い結果を破棄します。
 
   // 検索を開始する際に、実行履歴表示モードを解除します。
   if (isRunHistoryModeActive) {
@@ -284,12 +344,7 @@ async function handleSearch() {
         maxRunHistoryCount: maxHistoryCount, // 実行履歴の最大件数も検索履歴と共通です。
         setMaxRunHistoryCount: async (count: number) => { // 最大件数を設定する関数です。
           maxHistoryCount = count; // Svelte 側の状態を更新します。
-          await saveWindowSettingsToRust({
-            maxSearchHistory: maxHistoryCount,
-            opacity: currentOpacity / 100,
-            backgroundColor: currentBackgroundColor,
-            width: currentWindowWidth, x: currentWindowX, y: currentWindowY, displayLimit
-          });
+          await saveSettings();
         },
         executePath: async (path: string) => { // コマンドからパスを実行する関数です。
           await invoke('open_path', { path }); // Rust 側にパスの実行を依頼します。
@@ -298,8 +353,19 @@ async function handleSearch() {
         setLocale: setI18nLocale, // 言語設定関数を渡します。
         currentLocale: get(i18nLocaleStore), // 現在のロケールを渡します（get で値を取得）。
         availableLocales: i18nAvailableLocales, // 利用可能なロケールのリストを渡します。
+        // フォント・ショートカット変更コマンドに必要な関数と現在値を渡します。
+        setFontSize,
+        currentFontSize,
+        setFontFamily,
+        currentFontFamily,
+        setFontColor,
+        currentFontColor,
+        setShortcut: setToggleShortcut,
+        currentShortcut,
       }
     );
+
+    if (generation !== searchGeneration) return; // クリア後にコマンドが完了した場合は表示しません。
 
     if (searchTerm.toLowerCase().startsWith('/help') && commandOutputMessage) {
       // `/help` コマンドの場合は、ヘルプモードを有効にします。
@@ -318,9 +384,9 @@ async function handleSearch() {
           const currentSize = await WebviewWindow.getCurrent().innerSize();
           previousWindowHeightBeforeHelp = currentSize.height; // 現在の高さを保持します。
 
-          const searchInputHeight = searchInputEl.offsetHeight || 40; // 検索入力欄の高さです。
-          const helpAreaCssHeight = 300; // CSS で指定したヘルプエリアの高さです。
-          const verticalPaddingAndMargins = 40; // 上下の余白やマージンなどです。
+          const searchInputHeight = searchInputEl.offsetHeight || scaleWithFontSize(40, currentFontSize); // 検索入力欄の高さです。
+          const helpAreaCssHeight = scaleWithFontSize(300, currentFontSize); // CSS で指定したヘルプエリアの高さです。
+          const verticalPaddingAndMargins = scaleWithFontSize(40, currentFontSize); // 上下の余白やマージンなどです。
 
           const targetWindowHeight = searchInputHeight + helpAreaCssHeight + verticalPaddingAndMargins;
 
@@ -365,6 +431,7 @@ async function handleSearch() {
     isLoadingMore = true;
     const countToLoad = itemsToRenderInView > 0 ? itemsToRenderInView + RENDER_BUFFER_ITEMS * 2 : INITIAL_ITEMS_TO_LOAD;
     const slice = await performSearch(searchTerm, countToLoad);
+    if (generation !== searchGeneration) return; // クリア後に古い検索結果が届いた場合は破棄します。
     visibleItems = slice.items;
     visibleStartIndex = 0;
     totalResultsCountFromRust = slice.total_count;
@@ -414,13 +481,60 @@ async function handleSearch() {
 }
 
 /**
+ * ESC キーで入力・検索結果・各種モードの状態を一括でクリアします。
+ * ウィンドウ自体は閉じず、空の入力欄にフォーカスを戻します。
+ */
+async function clearAllState() {
+  searchGeneration++; // 実行中の検索・コマンドの結果が後から復活しないようにします。
+
+  // 実行履歴モード・ヘルプモードを解除します。
+  // 以前の高さに戻すのではなく、最後にベースの高さへ縮めるため、保持値は破棄します。
+  if (isRunHistoryModeActive) {
+    isRunHistoryModeActive = false;
+    selectedRunHistoryIndex = -1;
+    previousWindowHeightBeforeRunHistory = undefined;
+  }
+  if (isHelpModeActive) {
+    isHelpModeActive = false;
+    helpContentText = '';
+    helpScrollTransformY = 0;
+    previousWindowHeightBeforeHelp = undefined;
+  }
+
+  searchTerm = '';
+  message = '';
+  visibleItems = [];
+  visibleStartIndex = 0;
+  totalResultsCountFromRust = 0;
+  overflowMessageText = '';
+  selectedIndex = -1;
+  currentHistoryIndex = -1;
+  userInputBeforeHistoryBrowse = null;
+  justFocusedByKeyEvent = false;
+  itemsToRenderInView = 0;
+
+  // リアクティブな高さ計算を反映させたうえで、確実にベースの高さへ戻します。
+  // 幅はユーザーが調整した値を保持します。
+  await tick();
+  try {
+    // PhysicalSize は u32 (整数) のみ受け付けるため、スケール済みの高さを整数化します。
+    await WebviewWindow.getCurrent().setSize(new PhysicalSize(currentWindowWidth ?? DEFAULT_WINDOW_WIDTH, Math.round(effectiveBaseHeight)));
+  } catch (e) {
+    console.error('ウィンドウサイズのクリアに失敗しました。', e);
+  }
+  searchInput?.focus();
+}
+
+/**
  * 指定範囲の項目を取得して表示します。
  */
 async function fetchItems(startIndex: number, count: number) {
   if (isLoadingMore) return;
   isLoadingMore = true;
+  const generation = searchGeneration; // クリア後に古い結果が届いた場合は破棄します。
   try {
     const slice = await fetchItemsFromRust(startIndex, count);
+    if (generation !== searchGeneration) return;
     if (slice.items.length > 0) {
       visibleItems = slice.items;
       visibleStartIndex = Math.max(0, startIndex);
@@ -477,9 +591,9 @@ async function fetchAndSetIconType(itemPath: string) {
 // ウィンドウ設定の初期化・保存・読み込みは windowLogic.ts の関数を使用します。
 
   // listVisibleHeight が変化した場合、一度に描画する項目数を再計算します。
-  $: if (listVisibleHeight > 0 && itemHeight > 0) {
-    itemsToRenderInView = Math.ceil(listVisibleHeight / itemHeight);
-    // console.log(`リスト表示高さ: ${listVisibleHeight}px, 1項目の高さ: ${itemHeight}px => 描画項目数: ${itemsToRenderInView}`);
+  $: if (listVisibleHeight > 0 && effectiveItemHeight > 0) {
+    itemsToRenderInView = Math.ceil(listVisibleHeight / effectiveItemHeight);
+    // console.log(`リスト表示高さ: ${listVisibleHeight}px, 1項目の高さ: ${effectiveItemHeight}px => 描画項目数: ${itemsToRenderInView}`);
     // 必要に応じて最初の項目群を再取得する場合は、ここに処理を追加します。
   }
 
@@ -497,7 +611,7 @@ async function fetchAndSetIconType(itemPath: string) {
     RENDER_BUFFER_ITEMS,
     INITIAL_ITEMS_TO_LOAD,
     FOCUS_RETRY_LIMIT,
-    itemHeight,
+    itemHeight: effectiveItemHeight,
     setJustFocusedByKeyEvent: (v: boolean) => { justFocusedByKeyEvent = v; },
     resultsContainerElement: resultsListScrollContainerElement // スクロールコンテナの要素を渡します。
   });
@@ -537,6 +651,14 @@ async function fetchAndSetIconType(itemPath: string) {
    */
   async function handleKeydown(event: KeyboardEvent) {
     if (event.isComposing) return; // IME の変換中は操作しません。
+
+    // ESC はどのモードでも共通で「状態をクリア」します。
+    if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      await clearAllState();
+      return;
+    }
 
     if (event.target !== searchInput && event.key.length === 1
         && !event.ctrlKey && !event.altKey && !event.metaKey) {
@@ -639,7 +761,7 @@ async function fetchAndSetIconType(itemPath: string) {
       await handleHelpModeKeydown(event, {
         helpScrollTransformY,
         setHelpScrollTransformY: (y) => helpScrollTransformY = y,
-        HELP_LINE_HEIGHT_PX,
+        HELP_LINE_HEIGHT_PX: effectiveHelpLineHeight,
         messageAreaElementRef,
         helpInnerContentElementRef,
         setIsHelpModeActive: (val) => isHelpModeActive = val,
@@ -743,6 +865,10 @@ async function fetchAndSetIconType(itemPath: string) {
       if (key === 'currentBackgroundColor') currentBackgroundColor = value; // 背景色も受け取ります。
       if (key === 'maxHistoryCount') maxHistoryCount = value; // 履歴の最大件数も受け取ります。
       if (key === 'displayLimit') displayLimit = value;
+      if (key === 'currentFontSize') currentFontSize = value; // フォントサイズ (px) です。
+      if (key === 'currentFontFamily') currentFontFamily = value; // フォントファミリーです。
+      if (key === 'currentFontColor') currentFontColor = value; // 文字色です。
+      if (key === 'currentShortcut') currentShortcut = value; // 表示/非表示ショートカットです。
     };
 
     // 設定を読み込んで反映します。
@@ -756,10 +882,18 @@ async function fetchAndSetIconType(itemPath: string) {
         console.error('設定の読み込みに失敗しました。', err);
         initialSettingsError = String(err);
         // エラー時も既定値で初期化します。
-        await applyInitialSettings({ width: DEFAULT_WINDOW_WIDTH, opacity: DEFAULT_WINDOW_OPACITY, displayLimit, backgroundColor: DEFAULT_WINDOW_BACKGROUND_COLOR, maxSearchHistory: DEFAULT_MAX_HISTORY_COUNT }, setState);
+        await applyInitialSettings({ width: DEFAULT_WINDOW_WIDTH, opacity: DEFAULT_WINDOW_OPACITY, displayLimit, backgroundColor: DEFAULT_WINDOW_BACKGROUND_COLOR, maxSearchHistory: DEFAULT_MAX_HISTORY_COUNT, fontSize: DEFAULT_FONT_SIZE, fontFamily: DEFAULT_FONT_FAMILY, fontColor: DEFAULT_FONT_COLOR, shortcut: DEFAULT_TOGGLE_SHORTCUT }, setState);
       })
       .finally(async () => {
         settingsApplied = true;
+        // 保存済みのショートカットを Rust 側のグローバルホットキーに登録します。
+        try {
+          await invoke('set_toggle_shortcut', { shortcut: currentShortcut });
+        } catch (e) {
+          // 他のプロセスが同じキーを使用している場合などでも起動は継続します。
+          // /shortcut コマンドで別の組み合わせに変更できます。
+          console.error('ショートカットの登録に失敗しました。/shortcut で別のキーに変更できます。', e);
+        }
         const currentAppWindow = WebviewWindow.getCurrent();
         await currentAppWindow.show().then(() => {
           // ウィンドウが表示されたら、最初の高さを保持します。
@@ -826,7 +960,7 @@ async function fetchAndSetIconType(itemPath: string) {
     currentAppWindow.onResized(async ({ payload: size }) => {
       currentWindowWidth = size.width;
       // 透明度は currentOpacity (0～100) を 100 で割り、0.0～1.0 にして保存します。
-      await saveWindowSettingsToRust({ width: currentWindowWidth, x: currentWindowX, y: currentWindowY, opacity: currentOpacity / 100, displayLimit, backgroundColor: currentBackgroundColor, maxSearchHistory: maxHistoryCount });
+      await saveSettings();
     }).then(unlistener => {
       unlistenResizedFn = unlistener;
     });
@@ -834,7 +968,7 @@ async function fetchAndSetIconType(itemPath: string) {
     currentAppWindow.onMoved(async ({ payload: position }) => {
       currentWindowX = position.x;
       currentWindowY = position.y;
-      await saveWindowSettingsToRust({ width: currentWindowWidth, x: currentWindowX, y: currentWindowY, opacity: currentOpacity / 100, displayLimit, backgroundColor: currentBackgroundColor, maxSearchHistory: maxHistoryCount });
+      await saveSettings();
     }).then(unlistener => {
       unlistenMovedFn = unlistener;
     });
@@ -890,6 +1024,10 @@ async function fetchAndSetIconType(itemPath: string) {
       overflowMessageText,
       settingsApplied,
       currentWindowWidth,
+      baseHeight: effectiveBaseHeight,
+      itemHeight: effectiveItemHeight,
+      messageLineHeight: effectiveMessageLineHeight,
+      maxHeight: effectiveMaxHeight,
       PhysicalSize,
       WebviewWindow,
       setListVisibleHeight: (h) => { listVisibleHeight = h; }
@@ -906,9 +1044,9 @@ async function fetchAndSetIconType(itemPath: string) {
     if (!searchInputEl) return;
 
     try {
-      const searchInputHeight = searchInputEl.offsetHeight || 40; // 検索入力欄の高さです。
+      const searchInputHeight = searchInputEl.offsetHeight || scaleWithFontSize(40, currentFontSize); // 検索入力欄の高さです。
       const messageAreaActualHeight = messageAreaEl.offsetHeight; // メッセージエリアの実際の高さです。
-      const verticalPaddingAndMargins = 40; // 上下の余白やマージンなどです。
+      const verticalPaddingAndMargins = scaleWithFontSize(40, currentFontSize); // 上下の余白やマージンなどです。
 
       const targetWindowHeight = searchInputHeight + messageAreaActualHeight + verticalPaddingAndMargins;
 
@@ -950,7 +1088,7 @@ function handleSearchInputFocus() {
 const handleScroll = createScrollHandler({
   isLoadingMoreRef: () => isLoadingMore,
   totalResultsCountFromRustRef: () => totalResultsCountFromRust,
-  itemHeightRef: () => itemHeight,
+  itemHeightRef: () => effectiveItemHeight,
   itemsToRenderInViewRef: () => itemsToRenderInView,
   visibleStartIndexRef: () => visibleStartIndex,
   visibleItemsRef: () => visibleItems,
@@ -970,7 +1108,6 @@ const handleScroll = createScrollHandler({
       bind:value={searchTerm}
       bind:this={searchInput}
       on:focus={handleSearchInputFocus}
-      placeholder="検索キーワードを入力してください..."
       aria-label="検索キーワード"
       class="{styles.input} {isLoadingMore ? styles['input-loading'] : ''}"
     />
@@ -1051,7 +1188,7 @@ const handleScroll = createScrollHandler({
       style="height: {listVisibleHeight}px; overflow-y: auto;"
       on:scroll={handleScroll}
     >
-      <div class={styles['results-list-content']} style="height: {totalResultsCountFromRust * itemHeight}px; position: relative;">
+      <div class={styles['results-list-content']} style="height: {totalResultsCountFromRust * effectiveItemHeight}px; position: relative;">
         {#each visibleItems as item, localIndex (visibleStartIndex + localIndex) }
           {@const globalIndex = visibleStartIndex + localIndex}
           <!-- キーボード操作はウィンドウ全体の handleKeydown で処理するため、要素側には keydown を設けません。 -->
@@ -1065,7 +1202,7 @@ const handleScroll = createScrollHandler({
             on:click={() => { selectedIndex = globalIndex; executeResult(item); }}
             data-index={globalIndex}
             tabindex={selectedIndex === globalIndex ? 0 : -1}
-            style="position: absolute; top: {globalIndex * itemHeight}px; width: 100%;"
+            style="position: absolute; top: {globalIndex * effectiveItemHeight}px; width: 100%;"
           >
             <div class={styles['item-icon-area']}>
               {#if item.iconType === 'file'}

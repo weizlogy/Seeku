@@ -7,7 +7,7 @@
  * - calcListAndWindowHeight: 高さを計算します。
  * - calcItemCount: itemCount を計算します。
  */
-import { INITIAL_ITEMS_TO_LOAD, RENDER_BUFFER_ITEMS, SCROLL_DEBOUNCE_MS, baseHeight, itemHeight, messageLineHeight, maxHeight } from './constants';
+import { INITIAL_ITEMS_TO_LOAD, RENDER_BUFFER_ITEMS, SCROLL_DEBOUNCE_MS } from './constants';
 
 /**
  * スクロールイベントのデバウンス付きハンドラーを返します。
@@ -66,6 +66,10 @@ export function calcListAndWindowHeight({
   overflowMessageText,
   settingsApplied,
   currentWindowWidth,
+  baseHeight,
+  itemHeight,
+  messageLineHeight,
+  maxHeight,
   PhysicalSize,
   WebviewWindow,
   setListVisibleHeight,
@@ -75,6 +79,11 @@ export function calcListAndWindowHeight({
   overflowMessageText: string;
   settingsApplied: boolean;
   currentWindowWidth: number | undefined;
+  // フォントサイズに応じてスケールされた寸法です。
+  baseHeight: number;
+  itemHeight: number;
+  messageLineHeight: number;
+  maxHeight: number;
   PhysicalSize: any;
   WebviewWindow: any;
   setListVisibleHeight: (h: number) => void;
@@ -103,7 +112,8 @@ export function calcListAndWindowHeight({
   }
   if (typeof window !== 'undefined' && currentWindowWidth !== undefined && settingsApplied) {
     const currentAppWindow = WebviewWindow.getCurrent();
-    currentAppWindow.setSize(new PhysicalSize(currentWindowWidth, finalWindowHeight)).catch(() => {});
+    // PhysicalSize は u32 (整数) のみ受け付けるため、スケール済みの高さを整数化します。
+    currentAppWindow.setSize(new PhysicalSize(currentWindowWidth, Math.round(finalWindowHeight))).catch(() => {});
   }
 }
 

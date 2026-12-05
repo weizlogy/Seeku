@@ -1,14 +1,19 @@
 {
   "commands": {
     "help": {
-      "intro": "Seeku Usage Help\n--------------------------------------\n[Basic Usage]\n・Type text and press Enter: Search.\n・↑ ↓ Keys: Select items.\n・Enter Key (when item selected): Open the selected item.\n・Ctrl + Enter (when item selected): Open with administrator privileges (if supported).\n・Esc Key: Close the window.\n--------------------------------------\n[Global Shortcut]\n・Ctrl + Alt + Space:\n　Toggle window visibility.\n--------------------------------------\n(More commands are planned.)",
+      "intro": "Seeku Usage Help\n--------------------------------------\n[Basic Usage]\n・Type text and press Enter: Search.\n・↑ ↓ Keys: Select items.\n・Enter Key (when item selected): Open the selected item.\n・Ctrl + Enter (when item selected): Open with administrator privileges (if supported).\n・Esc Key: Clear the input, search results, and current view.\n--------------------------------------\n[Global Shortcut]\n・Ctrl + Alt + Space (default):\n　Toggle window visibility.\n　Use /shortcut to change it.\n--------------------------------------\n(More commands are planned.)",
       "commandListHeader": "[Commands]",
       "description": {
         "help": "Show this help message.",
         "opacity": "Set window opacity. (Specify a number from 0 to 100.)",
         "bgcolor": "Change background color. (Example: /bgcolor lightblue, /bgcolor #333333)",
         "history": "Show search history.\n・/history clear: Clear all search history.",
-        "lang": "Change or display the current language. Usage: /lang [language_code]"
+        "lang": "Change or display the current language. Usage: /lang [language_code]",
+        "runhistory": "Show run history. Usage: /rh [number|clear|limit count]",
+        "fontsize": "Change the font size (px). Usage: /fontsize [size|reset]",
+        "fontfamily": "Set a preferred font. The default fonts are kept as fallbacks. Usage: /fontfamily [font name|reset] (Example: /fontfamily \"M PLUS 1 Code\")",
+        "fontcolor": "Change the text color. Usage: /fontcolor [color name|hex|reset] (Example: /fontcolor #FF0000)",
+        "shortcut": "Change the window show/hide shortcut. Usage: /shortcut [combination|reset] (Example: /shortcut ctrl+alt+s)"
       }
     },
     "opacity": {
@@ -29,7 +34,23 @@
       "empty": "There is no search history yet. History is recorded as you search."
     },
     "runhistory": {
-      "listHeader": "Run History"
+      "listHeader": "Run History",
+      "error": "The run history function is not working correctly.",
+      "cleared": "Run history cleared.",
+      "clearError": "Failed to save the cleared run history.",
+      "empty": "There is no run history yet. History is recorded when you open an item.",
+      "executing": "Opening \"{path}\".",
+      "execError": "Failed to open \"{path}\": {error}",
+      "invalidIndex": "Index {index} is out of range of the run history.",
+      "unknownSubCommand": "Unknown subcommand \"{subCommand}\".",
+      "limit": {
+        "current": "The current maximum run history count is {count}.",
+        "notSet": "Not set",
+        "invalidNumber": "Invalid count.\nExample: {example}",
+        "set": "Maximum run history count set to {count}.",
+        "setError": "Failed to set the maximum run history count.",
+        "setErrorMsg": "Could not set the maximum run history count."
+      }
     },
     "lang": {
       "notSupported": "Language switching is not supported in the current environment.",
@@ -39,6 +60,33 @@
       "invalidLang": "Invalid language code '{lang}'.",
       "availableList": "Available languages are: {available}.",
       "currentUnknown": "Unknown"
+    },
+    "fontsize": {
+      "notSupported": "Font size cannot be changed or checked in this environment.",
+      "current": "The current font size is {size}px.",
+      "invalidValueExample": "Invalid font size.\nExample: {example}",
+      "set": "Font size set to {size}px.",
+      "reset": "Font size reset to the default ({size}px)."
+    },
+    "fontfamily": {
+      "notSupported": "Font family cannot be changed or checked in this environment.",
+      "current": "The current font family (in priority order) is \"{family}\".",
+      "set": "Set \"{family}\" as the preferred font. The default fonts are used as fallbacks.",
+      "reset": "Font family reset to the default (\"{family}\")."
+    },
+    "fontcolor": {
+      "notSupported": "Text color cannot be changed or checked in this environment.",
+      "current": "The current text color is \"{color}\".",
+      "invalidColorExample": "Invalid color value.\nExample: {example}",
+      "set": "Text color set to \"{color}\".",
+      "reset": "Text color reset to the default (\"{color}\")."
+    },
+    "shortcut": {
+      "notSupported": "Shortcut cannot be changed or checked in this environment.",
+      "current": "The current show/hide shortcut is \"{shortcut}\".",
+      "set": "Show/hide shortcut changed to \"{shortcut}\".",
+      "reset": "Show/hide shortcut reset to the default (\"{shortcut}\").",
+      "invalid": "Could not register the shortcut \"{shortcut}\".\n{error}"
     },
     "unknown": "Unknown command: \"/{command}\".\nUse /help to see available commands."
   }

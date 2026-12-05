@@ -1,14 +1,19 @@
 {
   "commands": {
     "help": {
-      "intro": "Seeku の使い方ヘルプです。\n--------------------------------------\n【基本的な使い方】\n・文字を入力して Enter: 検索します。\n・↑ ↓ キー: 項目を選択できます。\n・Enter キー (項目選択時): 選択した項目を開きます。\n・Ctrl + Enter (項目選択時): 管理者権限で開きます。(対応している場合)\n・Esc キー: ウィンドウを閉じます。\n--------------------------------------\n【グローバルショートカット】\n・Ctrl + Alt + Space: \n　ウィンドウの表示/非表示を切り替えます。\n--------------------------------------\n（コマンドは今後も追加予定です。）",
+      "intro": "Seeku の使い方ヘルプです。\n--------------------------------------\n【基本的な使い方】\n・文字を入力して Enter: 検索します。\n・↑ ↓ キー: 項目を選択できます。\n・Enter キー (項目選択時): 選択した項目を開きます。\n・Ctrl + Enter (項目選択時): 管理者権限で開きます。(対応している場合)\n・Esc キー: 入力内容・検索結果・表示中のモードをクリアします。\n--------------------------------------\n【グローバルショートカット】\n・Ctrl + Alt + Space (既定): \n　ウィンドウの表示/非表示を切り替えます。\n　/shortcut で変更できます。\n--------------------------------------\n（コマンドは今後も追加予定です。）",
       "commandListHeader": "【コマンド】",
       "description": {
         "help": "このヘルプを表示します。",
         "opacity": "ウィンドウの透明度を設定します。 (0から100の数字で指定してください。)",
         "bgcolor": "背景色を変更します。(例: /bgcolor lightblue, /bgcolor #333333)",
         "history": "検索履歴を表示します。\n・/history clear: 検索履歴をすべて消去します。",
-        "lang": "現在の言語を表示または変更します。使い方: /lang [言語コード]"
+        "lang": "現在の言語を表示または変更します。使い方: /lang [言語コード]",
+        "runhistory": "実行履歴を表示します。使い方: /rh [番号|clear|limit 件数]",
+        "fontsize": "フォントサイズ (px) を変更します。使い方: /fontsize [サイズ|reset]",
+        "fontfamily": "優先して使用するフォントを設定します。既定のフォントはフォールバックとして残ります。使い方: /fontfamily [フォント名|reset] (例: /fontfamily \"M PLUS 1 Code\")",
+        "fontcolor": "文字色を変更します。使い方: /fontcolor [色名|HEXコード|reset] (例: /fontcolor #FF0000)",
+        "shortcut": "ウィンドウの表示/非表示ショートカットを変更します。使い方: /shortcut [組み合わせ|reset] (例: /shortcut ctrl+alt+s)"
       }
     },
     "opacity": {
@@ -29,7 +34,23 @@
       "empty": "検索履歴はまだありません。検索すると履歴が記録されます。"
     },
     "runhistory": {
-      "listHeader": "実行履歴"
+      "listHeader": "実行履歴",
+      "error": "実行履歴機能が正常に動作していません。",
+      "cleared": "実行履歴をすべて消去しました。",
+      "clearError": "実行履歴の消去結果の保存に失敗しました。",
+      "empty": "実行履歴はまだありません。項目を実行すると履歴が記録されます。",
+      "executing": "「{path}」を実行します。",
+      "execError": "「{path}」の実行に失敗しました: {error}",
+      "invalidIndex": "指定された番号 {index} は実行履歴の範囲外です。",
+      "unknownSubCommand": "不明なサブコマンド「{subCommand}」です。",
+      "limit": {
+        "current": "現在の実行履歴の最大保存件数は {count} 件です。",
+        "notSet": "未設定",
+        "invalidNumber": "件数の指定が無効です。\n例: {example}",
+        "set": "実行履歴の最大保存件数を {count} 件に設定しました。",
+        "setError": "実行履歴の最大保存件数の設定に失敗しました。",
+        "setErrorMsg": "実行履歴の最大保存件数を設定できませんでした。"
+      }
     },
     "lang": {
       "notSupported": "現在の環境では言語の切り替えはサポートされていません。",
@@ -39,6 +60,33 @@
       "invalidLang": "無効な言語コード '{lang}' です。",
       "availableList": "利用可能な言語: {available}。",
       "currentUnknown": "不明"
+    },
+    "fontsize": {
+      "notSupported": "この環境ではフォントサイズを変更または確認できません。",
+      "current": "現在のフォントサイズは {size}px です。",
+      "invalidValueExample": "フォントサイズの指定が無効です。\n例: {example}",
+      "set": "フォントサイズを {size}px に設定しました。",
+      "reset": "フォントサイズを既定値の {size}px に戻しました。"
+    },
+    "fontfamily": {
+      "notSupported": "この環境ではフォントファミリーを変更または確認できません。",
+      "current": "現在のフォントファミリー (優先順) は「{family}」です。",
+      "set": "「{family}」を優先するフォントに設定しました。見つからない場合は既定のフォントにフォールバックします。",
+      "reset": "フォントファミリーを既定値の「{family}」に戻しました。"
+    },
+    "fontcolor": {
+      "notSupported": "この環境では文字色を変更または確認できません。",
+      "current": "現在の文字色は「{color}」です。",
+      "invalidColorExample": "色の指定が無効です。\n例: {example}",
+      "set": "文字色を「{color}」に設定しました。",
+      "reset": "文字色を既定値の「{color}」に戻しました。"
+    },
+    "shortcut": {
+      "notSupported": "この環境ではショートカットを変更または確認できません。",
+      "current": "現在の表示/非表示ショートカットは「{shortcut}」です。",
+      "set": "表示/非表示ショートカットを「{shortcut}」に変更しました。",
+      "reset": "表示/非表示ショートカットを既定値の「{shortcut}」に戻しました。",
+      "invalid": "ショートカット「{shortcut}」を登録できませんでした。\n{error}"
     },
     "unknown": "「/{command}」は未知のコマンドです。\n/help で使用可能なコマンドを確認してください。"
   }
